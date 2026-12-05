@@ -191,10 +191,29 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, int intervallo)
     return scheda;
 }
 
+//il codice di origine ha la forma "CODICE;DATA": stesso treno e stessa data di partenza
+//sono la stessa corsa, anche se ci si arriva da stazioni o date diverse nella lista
+static bool stessaCorsaTreno(const SchedaTreno* scheda, const QString& treno, const QString& codiceOrigine)
+{
+    if (QString::compare(treno, scheda->numero()))
+        return false;
+
+    const QString codiceEsistente = scheda->codiceOrigine();
+    const QString dataNuova = codiceOrigine.section(';', 1, 1);
+    const QString dataEsistente = codiceEsistente.section(';', 1, 1);
+
+    //senza una data su entrambi i lati si confronta il codice completo
+    if (dataNuova.isEmpty() || dataEsistente.isEmpty())
+        return !QString::compare(codiceOrigine, codiceEsistente);
+
+    return !QString::compare(codiceOrigine.section(';', 0, 0), codiceEsistente.section(';', 0, 0))
+            && !QString::compare(dataNuova, dataEsistente);
+}
+
 //crea una nuova scheda Treno specificando anche il codice di origine
 SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codiceOrigine, int intervallo)
 {
-    //verifica che non esista già una scheda aperta per questo treno
+    //verifica che non esista già una scheda aperta per questo treno nella stessa data
     QMapIterator<quint32, SchedaQViaggiaTreno*> it(m_listaSchede);
     while (it.hasNext())
     {
@@ -202,7 +221,7 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codi
         if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsTreno)
         {
             SchedaTreno* scheda = qobject_cast<SchedaTreno*>(it.value());
-            if (!QString::compare(treno, scheda->numero()) && !QString::compare(codiceOrigine, scheda->codiceOrigine()))
+            if (stessaCorsaTreno(scheda, treno, codiceOrigine))
             {
                 //esiste già una scheda con questo nome, selezionala ed esci
                 m_schede->setCurrentWidget(scheda);
