@@ -4,6 +4,7 @@
 #include <QJsonObject>
 
 #include "parser_italo.h"
+#include "parser_stazione_italo.h"
 
 namespace
 {
@@ -200,6 +201,90 @@ private slots:
         parser.aggiornaLista(treno);
         QCOMPARE(treno.statoTreno(), TrenoVT::TrenoNonPrevisto);
         QVERIFY(treno.dato(ListaVT::dtCategoria).isEmpty());
+    }
+
+    void stazioniItalo()
+    {
+        const QByteArray risposta = R"JSON({"stations":[
+            {"name":"Roma Termini","stationCode":"S8300","isItaloStation":true,"isItabusStation":false,"isMAC":false},
+            {"name":"Firenze SMN","stationCode":"S5000","isItaloStation":false,"isItabusStation":false,"isMAC":false},
+            {"name":"Milano Centrale","stationCode":"S01700","isItaloStation":true,"isItabusStation":true,"isMAC":false},
+            {"name":"Reggio Emilia AV","stationCode":"S9001","isItaloStation":true,"isItabusStation":false,"isMAC":false}]})JSON";
+        QJsonArray stazioni;
+        QString errore;
+        QVERIFY(ParserStazioneItalo::leggiStazioni(risposta, stazioni, errore));
+        QCOMPARE(stazioni.size(), 2);
+        QCOMPARE(ParserStazioneItalo::codiceStazione(stazioni, "roma termini"), QString("S8300"));
+        QVERIFY(ParserStazioneItalo::codiceStazione(stazioni, "Firenze SMN").isEmpty());
+        QVERIFY(ParserStazioneItalo::codiceStazione(stazioni, "Milano Centrale").isEmpty());
+        //il nome RFI di Mediopadana corrisponde al nome commerciale Italo
+        QCOMPARE(ParserStazioneItalo::codiceStazione(stazioni, "Reggio Emilia Mediopadana"), QString("S9001"));
+    }
+
+    void stazioniItaloErrate()
+    {
+        QJsonArray stazioni;
+        QString errore;
+        QVERIFY(!ParserStazioneItalo::leggiStazioni("non json", stazioni, errore));
+        QVERIFY(!errore.isEmpty());
+        QVERIFY(!ParserStazioneItalo::leggiStazioni("{\"stations\":[]}", stazioni, errore));
+    }
+
+    void tabelloneItalo()
+    {
+        ParserStazioneItalo parser;
+        QString errore;
+        QVERIFY(parser.analizza(R"JSON({"IsEmpty":false,"LastUpdate":"10:30",
+            "ListaTreniArrivo":[{"Numero":"9605","DescrizioneLocalita":"Roma Termini","OraPassaggio":"10:45","Ritardo":5,"Binario":"4"}],
+            "ListaTreniPartenza":[{"Numero":"9610","DescrizioneLocalita":"Napoli","OraPassaggio":"11:00","Ritardo":0,"Binario":null}]})JSON",
+            errore));
+        QCOMPARE(parser.aggiornamento(), QString("10:30"));
+        QCOMPARE(parser.arrivi().size(), 1);
+        QCOMPARE(parser.arrivi().first().categoria(), QString("Italo"));
+        QCOMPARE(parser.arrivi().first().numero(), QString("9605"));
+        QCOMPARE(parser.arrivi().first().ritardo(), QString("5"));
+        QCOMPARE(parser.partenze().size(), 1);
+        QVERIFY(parser.partenze().first().binarioReale().isEmpty());
+    }
+
+    void tabelloneItaloVuoto()
+    {
+        ParserStazioneItalo parser;
+        QString errore;
+        QVERIFY(parser.analizza("{\"IsEmpty\":true,\"LastUpdate\":null}", errore));
+        QVERIFY(parser.arrivi().isEmpty());
+        QVERIFY(parser.partenze().isEmpty());
+    }
+
+    void tabelloneItaloErrato()
+    {
+        ParserStazioneItalo parser;
+        QString errore;
+        QVERIFY(!parser.analizza("{\"IsEmpty\":false,\"LastUpdate\":\"10:30\",\"ListaTreniArrivo\":[{\"Numero\":\"x\"}],\"ListaTreniPartenza\":[]}", errore));
+        QVERIFY(!errore.isEmpty());
+    }
+
+    void uniscieTabelloni()
+    {
+        auto treno = [](const QString& categoria, const QString& numero, const QString& orario)
+        {
+            StazioneVT::DatiTreno t;
+            t.impostaCategoria(categoria);
+            t.impostaNumero(numero);
+            t.impostaOrario(orario);
+            return t;
+        };
+        const QList<StazioneVT::DatiTreno> vt = {treno("RV", "2001", "09:00"), treno("Italo", "9605", "10:00"),
+                                                 treno("REG", "3000", "12:00")};
+        const QList<StazioneVT::DatiTreno> italo = {treno("Italo", "9605", "10:05"), treno("Italo", "9700", "11:00")};
+        const QList<StazioneVT::DatiTreno> unito = ParserStazioneItalo::unisci(vt, italo);
+        //l'Italo di ViaggiaTreno viene sostituito da quello della fonte Italo, senza duplicati
+        QCOMPARE(unito.size(), 4);
+        QCOMPARE(unito.at(0).numero(), QString("2001"));
+        QCOMPARE(unito.at(1).numero(), QString("9605"));
+        QCOMPARE(unito.at(1).orario(), QString("10:05"));
+        QCOMPARE(unito.at(2).numero(), QString("9700"));
+        QCOMPARE(unito.at(3).numero(), QString("3000"));
     }
 };
 

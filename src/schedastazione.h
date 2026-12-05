@@ -67,6 +67,10 @@ public:
     QString titolo( bool titoloBreve = false) const override;
     void salvaScheda(QSettings& settings) override;
     virtual void ripristinaFiltri(QSettings& settings);
+    //usati dal downloader per consegnare la risposta di Italo in viaggio alla richiesta con generazione
+    bool attendeStazioneItalo(quint64 generazione) const {return m_generazioneItalo == generazione;}
+    void downloadStazioneItaloFinito(quint64 generazione, bool supportata, const QByteArray& risposta,
+                                     const QString& errore = QString());
 
 public Q_SLOTS:
     void aggiorna() override;
@@ -90,6 +94,15 @@ private:
     QString m_stazione, m_codice;
     //nome usato per la ricerca quando quello completo provoca un errore di ViaggiaTreno
     QString m_nomeRicerca;
+    //stato del tabellone Italo in viaggio, affiancato a quello di ViaggiaTreno
+    quint64 m_generazioneItalo = 0;
+    QString m_nomeItalo, m_erroreVT, m_erroreItalo, m_aggiornamentoItalo;
+    bool m_vtDisponibile = false, m_italoDisponibile = false, m_italoInAttesa = false, m_vtInAttesa = false;
+    //true quando il monitoraggio è fermo perché il nome non è valido per ViaggiaTreno
+    bool m_fermataPerNome = false;
+    QList<StazioneVT::DatiTreno> m_arriviVT, m_partenzeVT, m_arriviItalo, m_partenzeItalo;
+    void richiediStazioneItalo();
+    void aggiornaTabelloni();
     WidgetStazione* m_widgetStazione;
     QDomDocument *m_documentoDom;
     ParserStazioneViaggiaTreno *m_parser;
@@ -113,6 +126,7 @@ private:
 Q_SIGNALS:
     void downloadStazione(quint32, const QString&);
     void downloadStazioneConCodice(quint32, const QString&);
+    void downloadStazioneItalo(quint32, const QString&, quint64);
 
 };
 

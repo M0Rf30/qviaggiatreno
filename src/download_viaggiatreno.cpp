@@ -22,7 +22,9 @@
 #include "parser_viaggiatreno_base.h"
 #include "parser_viaggiatreno_treno.h"
 #include "qviaggiatreno.h"
+#include "parser_stazione_italo.h"
 #include "schedaviaggiatreno.h"
+#include "schedastazione.h"
 
 #include <QCoreApplication>
 #include <QNetworkReply>
@@ -140,6 +142,81 @@ void DownloadViaggiaTreno::downloadRiepilogoTreno(quint32 idScheda, const QStrin
     item->impostaDato("CodiceStazione", codiceStazOrigine );
 
     m_codaDownload.enqueue(item);
+}
+
+//richiede a Italo in viaggio l'elenco delle stazioni, necessario per trovare il codice della stazione richiesta
+void DownloadViaggiaTreno::downloadStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione)
+{
+    if (!m_stazioniItalo.isEmpty())
+    {
+        richiestaHTTPStazioneItalo(idScheda, nomeStazione, generazione);
+        return;
+    }
+    m_richiesteStazioniItalo.append({idScheda, nomeStazione, generazione});
+    if (m_caricamentoStazioniItalo)
+        return;
+    m_caricamentoStazioniItalo = true;
+    QNetworkRequest request(QUrl(QStringLiteral("https://italoinviaggio.italotreno.com/api/getStations"
+                              "?ntvAjaxControlAction=getStations&includeWhiteLabel=false&lang=it")));
+    request.setTransferTimeout(15000);
+    QNetworkReply *reply = m_nam->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply]()
+    {
+        QString errore;
+        if (reply->error() != QNetworkReply::NoError)
+            errore = QStringLiteral("Elenco stazioni Italo: %1").arg(reply->errorString());
+        else
+            ParserStazioneItalo::leggiStazioni(reply->readAll(), m_stazioniItalo, errore);
+        m_caricamentoStazioniItalo = false;
+        const QList<RichiestaStazioneItalo> richieste = m_richiesteStazioniItalo;
+        m_richiesteStazioniItalo.clear();
+        for (const RichiestaStazioneItalo& richiesta : richieste)
+        {
+            if (!errore.isEmpty())
+            {
+                SchedaStazione *scheda = qobject_cast<SchedaStazione*>(m_qvt->scheda(richiesta.idScheda));
+                if (scheda)
+                    scheda->downloadStazioneItaloFinito(richiesta.generazione, false, {}, errore);
+            }
+            else
+                richiestaHTTPStazioneItalo(richiesta.idScheda, richiesta.nome, richiesta.generazione);
+        }
+        reply->deleteLater();
+    });
+}
+
+//richiede il tabellone della stazione a Italo in viaggio, usando il codice trovato nell'elenco
+void DownloadViaggiaTreno::richiestaHTTPStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione)
+{
+    SchedaStazione *scheda = qobject_cast<SchedaStazione*>(m_qvt->scheda(idScheda));
+    if (!scheda || !scheda->attendeStazioneItalo(generazione))
+        return;
+    const QString codice = ParserStazioneItalo::codiceStazione(m_stazioniItalo, nomeStazione);
+    if (codice.isEmpty())
+    {
+        scheda->downloadStazioneItaloFinito(generazione, false, {});
+        return;
+    }
+    QUrl url(QStringLiteral("https://italoinviaggio.italotreno.com/api/RicercaStazioneService"));
+    QUrlQuery query;
+    query.addQueryItem("CodiceStazione", codice);
+    query.addQueryItem("NomeStazione", nomeStazione);
+    url.setQuery(query);
+    QNetworkRequest request(url);
+    request.setRawHeader("Accept", "application/json");
+    request.setTransferTimeout(15000);
+    QNetworkReply *reply = m_nam->get(request);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, idScheda, generazione]()
+    {
+        SchedaStazione *scheda = qobject_cast<SchedaStazione*>(m_qvt->scheda(idScheda));
+        if (scheda)
+        {
+            const QString errore = reply->error() == QNetworkReply::NoError ? QString()
+                        : QStringLiteral("Tabellone Italo: %1").arg(reply->errorString());
+            scheda->downloadStazioneItaloFinito(generazione, true, reply->readAll(), errore);
+        }
+        reply->deleteLater();
+    });
 }
 
 void DownloadViaggiaTreno::downloadDettagliTreno(quint32 idScheda, const QString &numero)

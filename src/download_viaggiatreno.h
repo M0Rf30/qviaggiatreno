@@ -22,6 +22,7 @@
 #define DOWNLOAD_VIAGGIATRENO_H
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QList>
 #include <QMap>
 #include <QNetworkAccessManager>
@@ -55,6 +56,9 @@ public slots:
 	//mette in coda la richiesta di scaricare da ViaggiaTreno la scheda di una stazione, fornendone il codice
 	void downloadStazioneCodice(quint32 idScheda, const QString& codiceStazione);
 
+	//richiede il tabellone della stazione a Italo in viaggio; la generazione scarta le risposte superate
+	void downloadStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione);
+
 	//mette in coda la richiesta di scaricare da ViaggiaTreno la scheda di riepilogo di un treno, fornendone il numero
 	void downloadRiepilogoTreno(quint32 idScheda, const QString& numero);
 
@@ -84,6 +88,18 @@ private:
 	void richiestaHTTPDettagliTreno(DownloadViaggiaTrenoItem *item);
 	void richiestaHTTPDettagliTrenoConOrigine(DownloadViaggiaTrenoItem * item);
 	void richiestaHTTPItalo(DownloadViaggiaTrenoItem *item);
+	void richiestaHTTPStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione);
+
+	//elenco stazioni di Italo in viaggio, scaricato una volta sola e poi riusato
+	QJsonArray m_stazioniItalo;
+	bool m_caricamentoStazioniItalo = false;
+	struct RichiestaStazioneItalo
+	{
+		quint32 idScheda;
+		QString nome;
+		quint64 generazione;
+	};
+	QList<RichiestaStazioneItalo> m_richiesteStazioniItalo;
 
 private slots:
 	void download();

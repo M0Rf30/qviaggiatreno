@@ -25,6 +25,8 @@ I test usano QtTest; in assenza di display impostare `QT_QPA_PLATFORM=offscreen`
 
 Quando ViaggiaTreno non conosce un treno (ad esempio un Frecciarossa/Italo non previsto dal suo servizio), la scheda del treno e la lista dei treni interrogano anche il servizio pubblico di Italo (`italoinviaggio.italotreno.com`) e ne mostrano lo stato, il ritardo e le fermate. Il servizio non è documentato e può cambiare o non essere più disponibile: in tal caso la scheda segnala che l'aggiornamento non è riuscito.
 
+Anche i tabelloni delle stazioni (arrivi e partenze) integrano i dati di Italo in viaggio con quelli di ViaggiaTreno, con la stessa avvertenza. Se uno dei due servizi non risponde, la scheda mostra i dati dell'altro e segnala la parte mancante.
+
 ## Ringraziamenti
 
 Voglio ringraziare tutte le persone che hanno provato le varie versioni beta che ho messo a disposizione, segnalandomi bug o 

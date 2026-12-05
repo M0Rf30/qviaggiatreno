@@ -22,6 +22,7 @@
 #include "qviaggiatreno.h"
 #include "download_viaggiatreno.h"
 #include "utils.h"
+#include "parser_stazione_italo.h"
 
 #include <QInputDialog>
 #include <QLineEdit>
@@ -71,6 +72,7 @@ SchedaStazione::SchedaStazione(QViaggiaTreno* parent, const QString& nome, bool 
     connect(this, &SchedaStazione::messaggioStatus, parent, &QViaggiaTreno::mostraMessaggioStatusBar);
     connect(this, &SchedaStazione::downloadStazione, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadStazione);
     connect(this, &SchedaStazione::downloadStazioneConCodice, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadStazioneCodice);
+    connect(this, &SchedaStazione::downloadStazioneItalo, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadStazioneItalo);
 
 }
 
@@ -99,6 +101,13 @@ QString SchedaStazione::titolo( bool titoloBreve ) const
 void SchedaStazione::aggiorna()
 {
     cambiaStato(statoInAggiornamento);
+    m_vtDisponibile = m_italoDisponibile = false;
+    m_vtInAttesa = true;
+    m_erroreVT.clear();
+    m_arriviVT.clear();
+    m_partenzeVT.clear();
+    m_fermataPerNome = false;
+    richiediStazioneItalo();
 
     //cancella dallo StackedWidget i widget creati per gestire gli errori
     if (m_idNomeSbagliato != -1)
@@ -134,7 +143,15 @@ void SchedaStazione::downloadFinito(const QString& rispostaVT)
     //controlla se è stata trovata la stazione e in caso contrario mostra finestra di errore
     if (m_parser->stazioneNonTrovata())
     {
+        m_vtInAttesa = false;
+        m_erroreVT = QStringLiteral("ViaggiaTreno: stazione non trovata");
+        if (m_italoDisponibile)
+        {
+            aggiornaTabelloni();
+            return;
+        }
         ferma();
+        m_fermataPerNome = true;
         m_idNomeSbagliato = addWidget(creaWidgetErroreNome());
         setCurrentIndex(m_idNomeSbagliato);
         cambiaStato(statoErrore);
@@ -168,7 +185,15 @@ void SchedaStazione::downloadFinito(const QString& rispostaVT)
 
         }
 
+        m_erroreVT = QStringLiteral("ViaggiaTreno: selezionare la stazione esatta");
+        m_vtInAttesa = false;
+        if (m_italoDisponibile)
+        {
+            aggiornaTabelloni();
+            return;
+        }
         ferma();
+        m_fermataPerNome = true;
         m_idNomeAmbiguo = addWidget(new WidgetDisambiguaNome(this, m_parser->listaCodiciStazioni(rispostaVT)));
         setCurrentIndex(m_idNomeAmbiguo);
         cambiaStato(statoErrore);
@@ -177,7 +202,19 @@ void SchedaStazione::downloadFinito(const QString& rispostaVT)
 
     if (!m_parser->analizza())
     {
+        m_vtInAttesa = false;
+        m_erroreVT = QStringLiteral("ViaggiaTreno: errore nell'analisi del tabellone");
+        if (m_italoDisponibile)
+        {
+            aggiornaTabelloni();
+            return;
+        }
         //errore nel parsing
+        m_arriviVT.clear();
+        m_partenzeVT.clear();
+        m_vtDisponibile = false;
+        m_arrivi->aggiornaModello({});
+        m_partenze->aggiornaModello({});
         cambiaStato(statoErrore);
         m_widgetStazione->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: errore nell'analisi della risposta di ViaggiaTreno"), true);
         return;
@@ -186,30 +223,113 @@ void SchedaStazione::downloadFinito(const QString& rispostaVT)
     //se la stazione è richiesta con il solo codice il nome restituito da ViaggiaTreno è vuoto: si mantiene quello attuale
     if (!m_parser->stazione().isEmpty())
         m_stazione = m_parser->stazione();
+    m_arriviVT = m_parser->arrivi();
+    m_partenzeVT = m_parser->partenze();
+    m_vtDisponibile = true;
+    m_vtInAttesa = false;
+    m_erroreVT.clear();
+    if (m_nomeItalo.compare(nomeStazione(), Qt::CaseInsensitive) != 0)
+        richiediStazioneItalo();
+    aggiornaTabelloni();
+}
+
+//invia al downloader la richiesta del tabellone Italo, identificata da una generazione
+//così le risposte di richieste superate (ad esempio dopo un cambio di nome) vengono scartate
+void SchedaStazione::richiediStazioneItalo()
+{
+    ++m_generazioneItalo;
+    m_nomeItalo = nomeStazione();
+    m_italoDisponibile = false;
+    m_italoInAttesa = true;
+    m_erroreItalo.clear();
+    m_aggiornamentoItalo.clear();
+    m_arriviItalo.clear();
+    m_partenzeItalo.clear();
+    emit downloadStazioneItalo(idScheda(), m_nomeItalo, m_generazioneItalo);
+}
+
+//riceve la risposta di Italo in viaggio; supportata è false se Italo non conosce la stazione
+void SchedaStazione::downloadStazioneItaloFinito(quint64 generazione, bool supportata,
+                                               const QByteArray& risposta, const QString& errore)
+{
+    if (!attendeStazioneItalo(generazione))
+        return;
+    m_italoInAttesa = false;
+    m_erroreItalo = errore;
+    if (supportata && errore.isEmpty())
+    {
+        ParserStazioneItalo parser;
+        if (parser.analizza(risposta, m_erroreItalo))
+        {
+            m_arriviItalo = parser.arrivi();
+            m_partenzeItalo = parser.partenze();
+            m_aggiornamentoItalo = parser.aggiornamento();
+            m_italoDisponibile = true;
+        }
+    }
+    if (m_vtDisponibile || m_italoDisponibile)
+        aggiornaTabelloni();
+    else if (!m_vtInAttesa && !m_erroreItalo.isEmpty())
+    {
+        m_arrivi->aggiornaModello({});
+        m_partenze->aggiornaModello({});
+        cambiaStato(statoErrore);
+        m_widgetStazione->impostaAggiornamento(QStringLiteral("%1 %2").arg(m_erroreVT, m_erroreItalo), true);
+    }
+}
+
+//mostra nelle tabelle l'unione dei dati di ViaggiaTreno e di Italo disponibili
+void SchedaStazione::aggiornaTabelloni()
+{
+    if (m_fermataPerNome && m_italoDisponibile)
+    {
+        avvia();
+        m_fermataPerNome = false;
+    }
+    setCurrentIndex(m_idTabella);
     emit(nomeSchedaCambiato(idScheda()));
     m_widgetStazione->impostaTitolo(titolo());
 
-    m_arrivi->aggiornaModello(m_parser->arrivi());
-    m_partenze->aggiornaModello(m_parser->partenze());
+    m_arrivi->aggiornaModello(ParserStazioneItalo::unisci(m_arriviVT, m_arriviItalo));
+    m_partenze->aggiornaModello(ParserStazioneItalo::unisci(m_partenzeVT, m_partenzeItalo));
 
-    eliminaFiltriNonApplicabili();
+    //le categorie mancanti da una fonte ancora in caricamento non sono scomparse
+    if (!m_italoInAttesa && !m_vtInAttesa)
+        eliminaFiltriNonApplicabili();
 
+    //il filtro attivo resta selezionabile anche se la fonte in caricamento non l'ha ancora fornito
+    auto scelte = [this](QStringList valori, const QString& selezionato)
+    {
+        if ((m_italoInAttesa || m_vtInAttesa) && selezionato != "Tutte" && !valori.contains(selezionato))
+            valori.append(selezionato);
+        return valori;
+    };
     m_widgetStazione->aggiornaComboFiltroArrivi(m_widgetStazione->tipoFiltroArriviAttivo(),
                                                 m_testoFiltroCategorieArrivi, m_testoFiltroStazioniArrivi,
-                                                m_arrivi->categorie(), m_arrivi->stazioni());
+                                                scelte(m_arrivi->categorie(), m_testoFiltroCategorieArrivi),
+                                                scelte(m_arrivi->stazioni(), m_testoFiltroStazioniArrivi));
     m_widgetStazione->aggiornaComboFiltroPartenze(m_widgetStazione->tipoFiltroPartenzeAttivo(),
                                                 m_testoFiltroCategoriePartenze, m_testoFiltroStazioniPartenze,
-                                                m_partenze->categorie(), m_partenze->stazioni());
+                                                scelte(m_partenze->categorie(), m_testoFiltroCategoriePartenze),
+                                                scelte(m_partenze->stazioni(), m_testoFiltroStazioniPartenze));
 
     riapplicaFiltroArrivi();
     riapplicaFiltroPartenze();
 
-
-     m_ultimoAgg = QDateTime::currentDateTime();
-    m_widgetStazione->impostaAggiornamento(QString::fromUtf8("Ultimo aggiornamento: %1").
-                                           arg(m_ultimoAgg.toString("dd/MM/yyyy hh:mm")));
-
-    cambiaStato(statoMonitoraggioAttivo);
+    m_ultimoAgg = QDateTime::currentDateTime();
+    QString aggiornamento = QStringLiteral("Ultimo aggiornamento: %1").arg(m_ultimoAgg.toString("dd/MM/yyyy hh:mm"));
+    if (m_italoDisponibile)
+        aggiornamento += QStringLiteral(" - Italo %1").arg(m_aggiornamentoItalo);
+    else if (m_italoInAttesa)
+        aggiornamento += QStringLiteral(" - Italo: aggiornamento in corso");
+    if (m_vtInAttesa)
+        aggiornamento += QStringLiteral(" - ViaggiaTreno: aggiornamento in corso");
+    const QString errore = QStringLiteral("%1 %2").arg(m_erroreVT, m_erroreItalo).trimmed();
+    if (!errore.isEmpty())
+        aggiornamento += QStringLiteral(" - Dati parziali: %1").arg(errore);
+    m_widgetStazione->impostaAggiornamento(aggiornamento, !errore.isEmpty());
+    cambiaStato(!errore.isEmpty() ? statoErrore
+                : (m_vtInAttesa || m_italoInAttesa) ? statoInAggiornamento : statoMonitoraggioAttivo);
     emit messaggioStatus(QString::fromUtf8("Aggiornati dati stazione di %1").arg(titolo(true)));
 }
 
@@ -230,6 +350,13 @@ void SchedaStazione::downloadFallito(const QString& errore)
         }
     }
 
+    m_vtInAttesa = false;
+    m_erroreVT = QStringLiteral("ViaggiaTreno: %1").arg(errore);
+    if (m_italoDisponibile)
+    {
+        aggiornaTabelloni();
+        return;
+    }
     SchedaQViaggiaTreno::downloadFallito(errore);
     m_widgetStazione->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: %1").arg(errore), true);
 }
@@ -289,6 +416,10 @@ void SchedaStazione::itemAttivato(const QModelIndex& index)
 void SchedaStazione::cambiaCodiceStazione(const QString& nuovoCodice)
 {
     m_codice = nuovoCodice;
+    //Italo in viaggio ragiona per nome: si usa quello della stazione scelta
+    const QString nomeScelto = m_parser->listaCodiciStazioni(m_parser->rispostaVT()).key(nuovoCodice);
+    if (!nomeScelto.isEmpty())
+        m_stazione = nomeScelto;
     setCurrentIndex(m_idTabella);
     aggiorna();
     avvia();
