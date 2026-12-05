@@ -66,6 +66,9 @@ public:
     QString passwordProxyDefault() const {return m_def_passwordProxy;}
     void impostaPasswordProxy(const QString& password);
 
+    int ultimoNumeroTreno();
+    void impostaUltimoNumeroTreno(int numero);
+
 private:
     int m_def_intervalloControlloVT, m_def_timeoutControlloVT;
     double m_def_intervalloQueryVT;

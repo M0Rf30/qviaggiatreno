@@ -252,3 +252,19 @@ void Configurazione::impostaPasswordProxy(const QString &password)
         m_settings.remove("Password proxy");
     m_settings.endGroup();
 }
+
+int Configurazione::ultimoNumeroTreno()
+{
+    m_settings.beginGroup("ViaggiaTreno");
+    int numero = m_settings.value("Ultimo numero treno", 1).toInt();
+    m_settings.endGroup();
+
+    return numero;
+}
+
+void Configurazione::impostaUltimoNumeroTreno(int numero)
+{
+    m_settings.beginGroup("ViaggiaTreno");
+    m_settings.setValue("Ultimo numero treno", numero);
+    m_settings.endGroup();
+}

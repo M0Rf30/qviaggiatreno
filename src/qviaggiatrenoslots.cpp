@@ -114,9 +114,11 @@ void QViaggiaTreno::nuovoTreno()
 {
     bool ok;
 
-    int num = QInputDialog::getInt(this, QString::fromUtf8("Monitoraggio treno"), QString::fromUtf8("Inserire il numero del treno da monitorare con ViaggiaTreno"), 0, 1, 99999, 1, &ok);
+    int num = QInputDialog::getInt(this, QString::fromUtf8("Monitoraggio treno"), QString::fromUtf8("Inserire il numero del treno da monitorare con ViaggiaTreno"), m_configurazione.ultimoNumeroTreno(), 1, 99999, 1, &ok);
     if (ok)
     {
+        m_configurazione.impostaUltimoNumeroTreno(num);
+
         //converte il numero del treno in una stringa
         QString numero;
         numero.setNum(num);
