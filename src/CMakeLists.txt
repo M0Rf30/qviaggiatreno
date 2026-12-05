@@ -19,6 +19,7 @@ target_link_libraries(qviaggiatreno_core PUBLIC
 qt_add_executable(qviaggiatreno WIN32 MACOSX_BUNDLE
     main.cpp
     config.cpp config.h
+    debug_rete.cpp debug_rete.h
     dialogo_configurazione.cpp dialogo_configurazione.h dlgconfigurazione.ui
     dialogo_nomestazione.cpp dialogo_nomestazione.h dlgnomestazione.ui
     download_trenord.cpp download_trenord.h

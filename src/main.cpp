@@ -20,12 +20,14 @@
 
 
 #include <QApplication>
+#include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QLibraryInfo>
 #include <QLocale>
 #include <QSettings>
 #include <QTranslator>
 
+#include "debug_rete.h"
 #include "qviaggiatreno.h"
 
 int main(int argc, char *argv[])
@@ -38,6 +40,15 @@ int main(int argc, char *argv[])
 	QCoreApplication::setApplicationName("QViaggiaTreno");
 	QCoreApplication::setApplicationVersion(QString::fromUtf8(QVT_VERSION));
 	QSettings::setDefaultFormat(QSettings::IniFormat);
+
+	QCommandLineParser parser;
+	parser.setApplicationDescription("Client Qt per ViaggiaTreno");
+	parser.addHelpOption();
+	QCommandLineOption opzioneDebug(QStringList() << "d" << "debug",
+		"Scrive su stderr ogni richiesta HTTP e la risposta grezza ricevuta.");
+	parser.addOption(opzioneDebug);
+	parser.process(app);
+	NetworkAccessManagerDebug::abilita(parser.isSet(opzioneDebug));
 
 	//traduzioni di Qt per la lingua di sistema, con ripiego sulla traduzione italiana inclusa
 	QTranslator qTranslator;

@@ -39,12 +39,16 @@
 #include "download_viaggiatreno.h"
 #include "download_trenord.h"
 #include "qledindicator.h"
+#include "debug_rete.h"
 
 QViaggiaTreno::QViaggiaTreno()
 {
     m_licenseDialog = nullptr;
 
-    m_nam = new QNetworkAccessManager(this);
+    if (NetworkAccessManagerDebug::abilitato())
+        m_nam = new NetworkAccessManagerDebug(this);
+    else
+        m_nam = new QNetworkAccessManager(this);
 
     //crea una istanza delle varie classi per il download
     m_downloadViaggiaTreno = new DownloadViaggiaTreno(this, m_nam);
