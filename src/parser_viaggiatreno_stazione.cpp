@@ -54,7 +54,7 @@ bool ParserStazioneViaggiaTreno::stazioneNonTrovata() const
 //per la selezione del nome della stazione da una lista, in quanto il nome introdotto è ambiguo
 bool ParserStazioneViaggiaTreno::nomeStazioneAmbiguo() const
 {
-    return (m_rispostaVT.contains("option", Qt::CaseInsensitive));
+    return (m_rispostaVT.contains("<option", Qt::CaseInsensitive));
 }
 
 QMap<QString, QString> ParserStazioneViaggiaTreno::listaCodiciStazioni(const QString& rispostaVT)
@@ -62,23 +62,17 @@ QMap<QString, QString> ParserStazioneViaggiaTreno::listaCodiciStazioni(const QSt
     QDomDocument docDom;
     QMap<QString, QString> lista;
 
-    //ottiene la lista di tutti gli elementi figli del tag "select"
-    //ogni nodo è un elemento "option" che contiene il nome della stazione e nell'attributo "value" il codice della stazione
+    //ogni elemento "option" contiene il nome della stazione e nell'attributo "value" il codice della stazione
+    //la chiave della lista è il nome della stazione, il valore il codice
     docDom.setContent(rispostaVT);
-    QDomElement body = docDom.documentElement().firstChildElement("body");
-    QDomElement corpocentrale = body.firstChildElement("div").nextSiblingElement("div");
-    QDomElement form = corpocentrale.firstChildElement("form");
-    QDomElement select = form.firstChildElement("p").firstChildElement("select");
-    QDomNodeList nodi = select.childNodes();
-
-    //scorre la lista dei nodi
-    //per ogni elemento "option" crea un elemento della lista, la cui chiave è il nome della stazioone
-    //mentre il codice è memorizzato nella voce corrispondente alla chiame
-    for (int j = 0; j < nodi.count(); j++)
-        lista[nodi.at(j).toElement().text()] = nodi.at(j).toElement().attribute("value");
+    QDomNodeList opzioni = docDom.elementsByTagName("option");
+    for (int j = 0; j < opzioni.count(); j++)
+    {
+        QDomElement opzione = opzioni.at(j).toElement();
+        lista[opzione.text().simplified()] = opzione.attribute("value");
+    }
 
     return lista;
-
 }
 
 namespace {

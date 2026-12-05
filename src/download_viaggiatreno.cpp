@@ -23,6 +23,7 @@
 #include "parser_viaggiatreno_treno.h"
 #include "qviaggiatreno.h"
 #include "parser_stazione_italo.h"
+#include "html_viaggiatreno.h"
 #include "schedaviaggiatreno.h"
 #include "schedastazione.h"
 
@@ -354,8 +355,9 @@ void DownloadViaggiaTreno::downloadEffettuato()
             scheda->downloadFallito(reply->errorString());
         else
         {
-            //il file XHTML generato da viaggiatreno non è sintatticamente corretto, vanno corretti alcuni errori
-            const QString risposta = ParserViaggiaTrenoBase::correggiOutputVT(QString::fromUtf8(reply->readAll()));
+            //l'XHTML generato da ViaggiaTreno non è sintatticamente corretto: viene analizzato con
+            //un vero parser HTML e riscritto come XHTML ben formato
+            const QString risposta = HtmlViaggiaTreno::normalizza(reply->readAll());
             //se ViaggiaTreno non conosce il numero, prova il servizio Italo (l'item passa a richiestaHTTPItalo)
             if (item->tipoScheda() == RiepilogoTreno)
             {

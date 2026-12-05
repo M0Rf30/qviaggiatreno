@@ -3,16 +3,18 @@
 #include "parser_viaggiatreno_base.h"
 #include "parser_viaggiatreno_stazione.h"
 #include "parser_viaggiatreno_treno.h"
+#include "html_viaggiatreno.h"
 
+#include <QDomDocument>
 #include <QFile>
 #include <QtTest>
 
 namespace {
 
-// i parser ricevono il testo gia' trattato da ParserViaggiaTrenoBase::correggiOutputVT
+// i parser ricevono il testo gia' normalizzato da HtmlViaggiaTreno::normalizza
 QString correggiOutputVT(const QString &testo)
 {
-    return ParserViaggiaTrenoBase::correggiOutputVT(testo);
+    return HtmlViaggiaTreno::normalizza(testo.toUtf8());
 }
 
 QString leggiFixture(const QString &nome)
@@ -140,6 +142,35 @@ private Q_SLOTS:
         QCOMPARE(codici.size(), 2);
         QCOMPARE(codici.value("MONZA"), QString("S01700"));
         QCOMPARE(codici.value("MONZA SOBBORGHI"), QString("S01701"));
+    }
+
+    void stazioneOptionFuoriStruttura()
+    {
+        // le opzioni non sono più nel percorso body/div/form/p/select atteso: vanno comunque trovate
+        ParserStazioneViaggiaTreno parser(nullptr);
+        const QString pagina = correggiOutputVT(
+            "<html><body><section><option value='S01700'>  MONZA </option></section>"
+            "<option value='S01701'>MONZA SOBBORGHI</option></body></html>");
+        parser.impostaRispostaVT(pagina);
+        QVERIFY(parser.nomeStazioneAmbiguo());
+        const QMap<QString, QString> codici = parser.listaCodiciStazioni(pagina);
+        QCOMPARE(codici.size(), 2);
+        QCOMPARE(codici.value("MONZA"), QString("S01700"));
+        QCOMPARE(codici.value("MONZA SOBBORGHI"), QString("S01701"));
+    }
+
+    void normalizzaHtmlMalformato()
+    {
+        // HTML non ben formato (br senza chiusura, & negli URL, script, commento con "--"):
+        // il risultato deve essere XML analizzabile senza lo script e senza il tag non chiuso
+        const QString xhtml = correggiOutputVT(
+            "<html><head><script>var x = 1 < 2;</script></head>"
+            "<body><!-- a -- b --><p>Uno<br>Due</p><a href='x?a=1&b=2'>link</a></body></html>");
+        QDomDocument dom;
+        QVERIFY2(dom.setContent(xhtml), "output non XML");
+        QVERIFY(!xhtml.contains("var x"));
+        QCOMPARE(dom.elementsByTagName("br").count(), 1);
+        QCOMPARE(dom.elementsByTagName("a").at(0).toElement().attribute("href"), QString("x?a=1&b=2"));
     }
 
     // --- treno -----------------------------------------------------------------------------------
