@@ -307,7 +307,8 @@ void DownloadViaggiaTreno::richiestaHTTPRiepilogoTrenoConOrigine(DownloadViaggia
     }
 
     inviaPost(item, QStringLiteral("/numero"), {
-        {QStringLiteral("cbxTreno"), item->dato("Numero") + QLatin1Char(';') + codiceStazione},
+        {QStringLiteral("numeroTreno"), item->dato("Numero")},
+        {QStringLiteral("codLocOrig"), codiceStazione},
         {QStringLiteral("tipoRicerca"), QStringLiteral("numero")},
         {QStringLiteral("lang"), QStringLiteral("IT")}});
 }
