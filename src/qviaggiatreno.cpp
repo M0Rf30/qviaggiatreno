@@ -382,8 +382,21 @@ void QViaggiaTreno::ripristinaSchede()
             QString stazione = settings.value("nome stazione").toString();
             QString codice = settings.value("codice stazione").toString();
 
+            //una scheda senza nome né codice non può essere aggiornata
+            if (stazione.isEmpty() && codice.isEmpty())
+            {
+                settings.endGroup();
+                continue;
+            }
+
             //crea la scheda ma NON la avvia
             SchedaStazione *scheda = nuovaStazione(stazione, false, intervallo, true);
+            //nuovaStazione restituisce nullptr se esiste già una scheda per questa stazione
+            if (!scheda)
+            {
+                settings.endGroup();
+                continue;
+            }
             if (codice != "")
                 scheda->cambiaCodiceStazione(codice);
             else

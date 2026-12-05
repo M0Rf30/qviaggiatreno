@@ -183,7 +183,9 @@ void SchedaStazione::downloadFinito(const QString& rispostaVT)
         return;
     }
 
-    m_stazione = m_parser->stazione();
+    //se la stazione è richiesta con il solo codice il nome restituito da ViaggiaTreno è vuoto: si mantiene quello attuale
+    if (!m_parser->stazione().isEmpty())
+        m_stazione = m_parser->stazione();
     emit(nomeSchedaCambiato(idScheda()));
     m_widgetStazione->impostaTitolo(titolo());
 
