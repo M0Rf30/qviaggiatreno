@@ -138,27 +138,7 @@ void QViaggiaTreno::nuovaStazione()
         {
         QString stazione = dialogo.nomeStazione();
 
-            //verifica che non ci sia già una scheda aperta per questa stazione
-            //se esiste allora la relativa scheda diventerà la scheda corrente
-            QMapIterator<quint32, SchedaQViaggiaTreno*> it(m_listaSchede);
-            while (it.hasNext())
-                {
-                    it.next();
-
-                    //la scheda è una scheda di stazione?
-                    if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsStazione)
-                        {
-                            SchedaStazione *scheda = qobject_cast<SchedaStazione*>(it.value());
-                            if (!QString::compare(stazione, scheda->nomeStazione(), Qt::CaseInsensitive))
-                            {
-                                m_schede->setCurrentWidget(scheda);
-                                return;
-                            }
-                        }
-
-                }
-
-            //non ci sono schede già aperte, aprine una nuova
+            //se esiste già una scheda per questa stazione nuovaStazione la seleziona
             nuovaStazione(stazione, !(dialogo.cercaTutteStazioni()));
         }
 }
@@ -256,6 +236,10 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codi
 
 SchedaStazione* QViaggiaTreno::nuovaStazione(const QString& stazione, bool nomeEsatto, int intervallo, bool nonAvviare)
 {
+    //se nel nome è presente un accento, sostituiscilo con l'entità (come nel nome memorizzato nella scheda)
+    QString temp = stazione;
+    temp.replace("'", "&#039;");
+
     //verifica che non esista già una scheda aperta per questa stazione
     QMapIterator<quint32, SchedaQViaggiaTreno*> it(m_listaSchede);
     while (it.hasNext())
@@ -264,7 +248,7 @@ SchedaStazione* QViaggiaTreno::nuovaStazione(const QString& stazione, bool nomeE
         if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsStazione)
         {
             SchedaStazione* scheda = qobject_cast<SchedaStazione*>(it.value());
-            if (!QString::compare(stazione, scheda->nomeStazione()))
+            if (!QString::compare(temp, scheda->nomeStazione(), Qt::CaseInsensitive))
             {
                 //esiste già una scheda con questo nome, selezionala ed esci
                 m_schede->setCurrentWidget(scheda);
@@ -287,9 +271,6 @@ SchedaStazione* QViaggiaTreno::nuovaStazione(const QString& stazione, bool nomeE
             }
         }
 
-    //se nel nome è presente un accento, sostituiscilo con l'entità
-    QString temp = stazione;
-    temp.replace("'", "&#039;");
     //crea la scheda della stazione
     SchedaStazione *scheda = new SchedaStazione(this, temp, nomeEsatto);
 
