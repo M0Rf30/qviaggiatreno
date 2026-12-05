@@ -10,6 +10,8 @@ public:
     void aggiornaTreno(TrenoVT::DatiTreno& treno) const;
     void aggiornaLista(ListaVT::DatiTreno& treno) const;
     QString aggiornamento() const {return m_aggiornamento;}
+    //vero se Italo non ha il treno (risposta IsEmpty)
+    bool trenoNonPrevisto() const {return m_riepilogo.statoTreno() == TrenoVT::TrenoNonPrevisto;}
 
 private:
     TrenoVT::DatiTreno m_riepilogo;

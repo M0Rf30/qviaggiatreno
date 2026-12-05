@@ -23,6 +23,7 @@
 #include "parser_viaggiatreno_treno.h"
 #include "qviaggiatreno.h"
 #include "parser_stazione_italo.h"
+#include "parser_italo.h"
 #include "html_viaggiatreno.h"
 #include "schedaviaggiatreno.h"
 #include "schedastazione.h"
@@ -371,6 +372,8 @@ void DownloadViaggiaTreno::downloadEffettuato()
                 parser.impostaRispostaVTRiepilogo(risposta);
                 if (parser.trenoNonPrevisto())
                 {
+                    //la risposta di ViaggiaTreno viene conservata: se Italo non ha il treno è quella da mostrare
+                    item->impostaDato("RispostaVT", risposta);
                     richiestaHTTPItalo(item);
                     return;
                 }
@@ -414,6 +417,21 @@ void DownloadViaggiaTreno::downloadItaloEffettuato()
     SchedaQViaggiaTreno *scheda = m_qvt->scheda(item->idScheda());
     if (scheda)
     {
+        const QByteArray risposta = reply->readAll();
+        const QString rispostaVT = item->dato("RispostaVT");
+        //ViaggiaTreno non riconosce il treno: se Italo non lo ha o non risponde, si mostra la risposta di ViaggiaTreno
+        if (!rispostaVT.isEmpty())
+        {
+            ParserItalo parser;
+            QString erroreJson;
+            if (reply->error() != QNetworkReply::NoError
+                    || (parser.analizza(risposta, item->dato("Numero"), erroreJson) && parser.trenoNonPrevisto()))
+            {
+                scheda->downloadFinito(rispostaVT);
+                delete item;
+                return;
+            }
+        }
         QString errore;
         if (reply->error() != QNetworkReply::NoError)
         {
@@ -421,7 +439,7 @@ void DownloadViaggiaTreno::downloadItaloEffettuato()
             errore = QStringLiteral("Italo: %1").arg(codiceHttp.isValid()
                                     ? QStringLiteral("HTTP %1").arg(codiceHttp.toInt()) : reply->errorString());
         }
-        scheda->downloadItaloFinito(item->dato("Numero"), reply->readAll(), errore);
+        scheda->downloadItaloFinito(item->dato("Numero"), risposta, errore);
     }
     delete item;
 }
