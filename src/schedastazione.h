@@ -88,6 +88,8 @@ private:
     int m_idTabella, m_idNomeSbagliato, m_idNomeAmbiguo;
     bool m_nomeEsatto;
     QString m_stazione, m_codice;
+    //nome usato per la ricerca quando quello completo provoca un errore di ViaggiaTreno
+    QString m_nomeRicerca;
     WidgetStazione* m_widgetStazione;
     QDomDocument *m_documentoDom;
     ParserStazioneViaggiaTreno *m_parser;

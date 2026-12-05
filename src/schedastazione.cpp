@@ -117,7 +117,7 @@ void SchedaStazione::aggiorna()
 
 
     if (m_codice.isEmpty())
-        emit (downloadStazione(idScheda(), nomeStazione()));
+        emit (downloadStazione(idScheda(), m_nomeRicerca.isEmpty() ? nomeStazione() : m_nomeRicerca));
     else
         emit (downloadStazioneConCodice(idScheda(), codiceStazione()));
 
@@ -211,9 +211,23 @@ void SchedaStazione::downloadFinito(const QString& rispostaVT)
     emit messaggioStatus(QString::fromUtf8("Aggiornati dati stazione di %1").arg(titolo(true)));
 }
 
-//il download è fallito: oltre allo stato di errore della base, segnala il problema nella scheda
+//ViaggiaTreno risponde con un errore (HTTP 500) per alcuni nomi completi, ad esempio
+//"REGGIO DI CALABRIA CENTRALE", perché nella ricerca usa nomi abbreviati ("REGGIO CAL CLE"):
+//in tal caso si riprova togliendo l'ultima parola, ottenendo la lista di stazioni fra cui scegliere
 void SchedaStazione::downloadFallito(const QString& errore)
 {
+    if (m_codice.isEmpty())
+    {
+        const QString nome = m_nomeRicerca.isEmpty() ? nomeStazione() : m_nomeRicerca;
+        const QString nomeRidotto = nome.section(' ', 0, -2, QString::SectionSkipEmpty);
+        if (!nomeRidotto.isEmpty())
+        {
+            m_nomeRicerca = nomeRidotto;
+            emit (downloadStazione(idScheda(), m_nomeRicerca));
+            return;
+        }
+    }
+
     SchedaQViaggiaTreno::downloadFallito(errore);
     m_widgetStazione->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: %1").arg(errore), true);
 }
@@ -228,6 +242,7 @@ void SchedaStazione::modificaNomeStazione()
     {
         m_stazione = nuovoNome;
         m_codice = QString();
+        m_nomeRicerca.clear();
         m_widgetStazione->impostaTitolo(titolo());
 
         //assicurarsi che venga visualizzato il widget della stazione e non il widget di errore
