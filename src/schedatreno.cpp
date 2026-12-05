@@ -253,6 +253,7 @@ void SchedaTreno::salvaScheda(QSettings& settings)
 void SchedaTreno::cambiaCodiceOrigine(const QString& nuovoCodice)
 {
     m_codiceStazioneOrigine = nuovoCodice;
+    emit codiceOrigineCambiato(this);
     aggiorna();
     avvia();
 }

@@ -91,6 +91,7 @@ public Q_SLOTS:
     SchedaTreno* nuovoTreno(const QString& numeroTreno, int intervallo = 0);
     SchedaTreno* nuovoTreno(const QString& numeroTreno, const QString& codiceOrigine, int intervallo = 0);
     void chiudiScheda(int id);
+    void verificaCorsaDuplicata(SchedaTreno* scheda);
     void avvia();
     void avviaTutte();
     void ferma();

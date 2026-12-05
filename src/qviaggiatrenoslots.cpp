@@ -24,8 +24,10 @@
 #include <QInputDialog>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPointer>
 #include <QPushButton>
 #include <QStatusBar>
+#include <QTimer>
 #include <QTabWidget>
 #include <QTextEdit>
 #include <QToolBar>
@@ -241,11 +243,40 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codi
     //scheda->aggiorna();
     //scheda->avvia();
 
+    //la data può cambiare dopo la scelta nella lista di disambiguazione
+    connect(scheda, &SchedaTreno::codiceOrigineCambiato, this, &QViaggiaTreno::verificaCorsaDuplicata);
+
     //aggiunge la scheda al tabwidget assicurandosi che diventi la scheda corrente
     m_schede->addTab(scheda, QIcon::fromTheme("view-more-horizontal-symbolic"), scheda->titolo());
     m_schede->setCurrentWidget(scheda);
 
     return scheda;
+}
+
+//la scheda ha una nuova data di partenza: se la stessa corsa è già aperta si tiene quella e si chiude questa
+void QViaggiaTreno::verificaCorsaDuplicata(SchedaTreno* nuova)
+{
+    QMapIterator<quint32, SchedaQViaggiaTreno*> it(m_listaSchede);
+    while (it.hasNext())
+    {
+        it.next();
+        SchedaTreno* altra = qobject_cast<SchedaTreno*>(it.value());
+        if (altra && altra != nuova && stessaCorsaTreno(altra, nuova->numero(), nuova->codiceOrigine()))
+        {
+            m_schede->setCurrentWidget(altra);
+            //la chiusura è rinviata perché il segnale arriva dall'interno della scheda da eliminare
+            QPointer<SchedaTreno> daChiudere(nuova);
+            QTimer::singleShot(0, this, [this, daChiudere]() {
+                if (daChiudere)
+                {
+                    const int indice = m_schede->indexOf(daChiudere);
+                    if (indice >= 0)
+                        chiudiScheda(indice);
+                }
+            });
+            return;
+        }
+    }
 }
 
 SchedaStazione* QViaggiaTreno::nuovaStazione(const QString& stazione, bool nomeEsatto, int intervallo, bool nonAvviare)

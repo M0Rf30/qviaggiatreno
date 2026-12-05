@@ -67,6 +67,7 @@ signals:
     void downloadRiepilogoTreno(quint32, const QString&, const QString&);
     void downloadDettagliTreno(quint32, const QString&);
     void downloadDettagliTreno(quint32, const QString&, const QString&);
+    void codiceOrigineCambiato(SchedaTreno* scheda);
 };
 
 //widget che viene mostrato quando il numero treno introdotto risulta ambiguo
