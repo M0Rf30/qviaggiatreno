@@ -436,10 +436,12 @@ private Q_SLOTS:
         parser.impostaRispostaVTDettagli(leggiFixture("live_dettagli.html"));
         QVERIFY2(parser.analizzaDettagli(treno), qPrintable(parser.errore()));
         const QList<TrenoVT::Fermata *> fermate = treno.fermate();
-        QCOMPARE(fermate.size(), 3);
+        QCOMPARE(fermate.size(), 4);
+        QCOMPARE(fermate.at(0)->nomeFermata(), QString("MILANO CENTRALE"));
         QCOMPARE(fermate.at(1)->nomeFermata(), QString("RHO FIERA"));
         QCOMPARE(fermate.at(2)->nomeFermata(), QString("TORINO PORTA SUSA"));
         QCOMPARE(fermate.at(2)->binarioProgrammato(), QString("1"));
+        QCOMPARE(fermate.at(3)->nomeFermata(), QString("TORINO PORTA NUOVA"));
 
         ListaVT::DatiTreno lista("9600");
         parser.impostaRispostaVTRiepilogo(leggiFixture("live_riepilogo.html"));

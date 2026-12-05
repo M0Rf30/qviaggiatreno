@@ -22,15 +22,138 @@
 #include "utils.h"
 #include <QApplication>
 #include <QPalette>
+#include <QRegularExpression>
 
 namespace {
 
-// restituisce il testo del nodo i-esimo della lista, o una stringa vuota se l'indice non esiste
-QString testoNodo(const QList<QDomNode> &lista, int i)
+//dati contenuti in un blocco che descrive una fermata, ad esempio:
+//<div class="corpocentrale">
+//  <h2>PAOLA</h2>
+//  <p>Arrivo Programmato:<br/><strong> 11:50 </strong></p>
+//  <p>Arrivo effettivo:<br/><strong> 12:06 </strong></p>
+//  Binario Previsto:<br> -- <br> Binario Reale:<br> <strong>3</strong>
+//</div>
+//i dati vengono individuati tramite le etichette e non tramite la posizione dei nodi,
+//perché ViaggiaTreno non chiude sempre gli elementi "p"
+struct BloccoFermata
 {
-    if (i < 0 || i >= lista.size())
-        return QString();
-    return lista.at(i).toText().data();
+    QString nome;
+    QString orarioProgrammato;
+    //orario effettivo o previsto
+    QString orario;
+    QString binarioProgrammato;
+    QString binarioReale;
+};
+
+BloccoFermata analizzaBloccoFermata(const QDomElement& div)
+{
+    BloccoFermata blocco;
+    blocco.nome = div.firstChildElement("h2").text().simplified();
+
+    QString testo;
+    for (QDomNode n = div.firstChild(); !n.isNull(); n = n.nextSibling())
+    {
+        if (n.isText())
+            testo += n.toText().data();
+        else if (n.isElement() && n.toElement().tagName() != "h2")
+            testo += QString(" %1 ").arg(n.toElement().text());
+    }
+
+    static const QRegularExpression reEtichetta(
+        QStringLiteral("\\b(?:(?:Partenza|Arrivo)\\s+(programmat|effettiv|previst)[oa]|Binario\\s+(Previsto|Reale))\\s*:"),
+        QRegularExpression::CaseInsensitiveOption);
+
+    QList<QRegularExpressionMatch> etichette;
+    QRegularExpressionMatchIterator it = reEtichetta.globalMatch(testo);
+    while (it.hasNext())
+        etichette.append(it.next());
+
+    for (int i = 0; i < etichette.count(); i++)
+    {
+        const QRegularExpressionMatch& m = etichette.at(i);
+        const int fine = (i + 1 < etichette.count()) ? etichette.at(i + 1).capturedStart() : testo.length();
+        const QString valore = testo.mid(m.capturedEnd(), fine - m.capturedEnd()).simplified();
+
+        const QString binario = m.captured(2).toLower();
+        if (binario == "previsto")
+            blocco.binarioProgrammato = valore;
+        else if (binario == "reale")
+            blocco.binarioReale = valore;
+        else if (m.captured(1).compare("programmat", Qt::CaseInsensitive) == 0)
+            blocco.orarioProgrammato = valore;
+        else
+            blocco.orario = valore;
+    }
+
+    return blocco;
+}
+
+//restituisce, in ordine, tutti gli elementi div che descrivono una fermata (contengono un titolo h2)
+QList<QDomElement> blocchiFermata(const QDomElement& body)
+{
+    QList<QDomElement> blocchi;
+    QDomNodeList elementiDiv = body.elementsByTagName("div");
+    for (int i = 0; i < elementiDiv.count(); i++)
+    {
+        QDomElement div = elementiDiv.at(i).toElement();
+        if (!div.firstChildElement("h2").isNull())
+            blocchi.append(div);
+    }
+    return blocchi;
+}
+
+//restituisce il blocco dell'ultima fermata effettuata, preceduto da un div con il testo
+//"Ultima fermata effettuata"
+QDomElement bloccoUltimaFermata(const QList<QDomElement>& blocchi)
+{
+    for (const QDomElement& div : blocchi)
+        if (div.previousSiblingElement("div").text().contains("Ultima fermata effettuata"))
+            return div;
+    return QDomElement();
+}
+
+//restituisce il testo del div con la situazione del treno, ad esempio
+//"Il treno viaggia con 13 minuti di ritardo Ultimo rilevamento a CAPO BONIFATI alle ore 12:24"
+QString testoSituazione(const QDomElement& body)
+{
+    QDomNodeList elementiDiv = body.elementsByTagName("div");
+    for (int i = 0; i < elementiDiv.count(); i++)
+    {
+        const QString testo = elementiDiv.at(i).toElement().text().simplified();
+        if (testo.startsWith("Il treno"))
+            return testo;
+    }
+    return QString();
+}
+
+//estrae dal testo della situazione il ritardo nella forma "N minuti in ritardo/anticipo" o "in orario"
+QString ritardoSituazione(const QString& situazione)
+{
+    static const QRegularExpression reRitardo(QStringLiteral("(\\d+)\\s+minut[oi]\\s+di\\s+(ritardo|anticipo)"),
+                                              QRegularExpression::CaseInsensitiveOption);
+    QRegularExpressionMatch m = reRitardo.match(situazione);
+    if (m.hasMatch())
+    {
+        if (m.captured(1) == "1")
+            return QString::fromUtf8("1 minuto in %1").arg(m.captured(2));
+        return QString::fromUtf8("%1 minuti in %2").arg(m.captured(1), m.captured(2));
+    }
+    if (situazione.contains("in orario", Qt::CaseInsensitive))
+        return QString::fromUtf8("in orario");
+    return QString();
+}
+
+//estrae dal testo della situazione località e orario dell'ultimo rilevamento
+bool ultimoRilevamento(const QString& situazione, QString& localita, QString& orario)
+{
+    static const QRegularExpression reRilevamento(QStringLiteral("Ultimo rilevamento a\\s+(.*?)\\s+alle ore\\s+(\\d{1,2}:\\d{2})"),
+                                                  QRegularExpression::CaseInsensitiveOption);
+    QRegularExpressionMatch m = reRilevamento.match(situazione);
+    if (!m.hasMatch())
+        return false;
+    localita = m.captured(1);
+    orario = m.captured(2);
+    return true;
 }
 
 } // namespace
@@ -62,11 +185,11 @@ bool ParserTrenoViaggiaTreno::trenoNonPrevisto() const
     return m_rispostaVTRiepilogo.contains("non valido", Qt::CaseInsensitive);
 }
 
-//cerca nel testo la stringa "option". Essa è presente quando il numero del treno è ambiguo
+//cerca nel testo un elemento "option". Esso è presente quando il numero del treno è ambiguo
 //e ViaggiaTreno presenta una lista di alternative
 bool ParserTrenoViaggiaTreno::numeroTrenoAmbiguo() const
 {
-    return m_rispostaVTRiepilogo.contains("option", Qt::CaseInsensitive);
+    return m_rispostaVTRiepilogo.contains("<option", Qt::CaseInsensitive);
 }
 
 QMap<QString, QString> ParserTrenoViaggiaTreno::listaCodiciTreno(const QString& rispostaVT)
@@ -74,25 +197,18 @@ QMap<QString, QString> ParserTrenoViaggiaTreno::listaCodiciTreno(const QString& 
     QDomDocument docDom;
     QMap<QString, QString> lista;
 
-    //ottiene la lista di tutti gli elementi figli del tag "select"
-    //ogni nodo è un elemento "option" che contiene il numero del treno seguito dall'origine
-    //ad esempio "518 - NAPOLI CENTRALE" e nell'attributo "value" un codice ottenuto combinando
-    //il numero del treno con il codice di origine della stazione, ad esempio "518;S09218";
+    //ogni elemento "option" contiene il numero del treno seguito dall'origine, ad esempio
+    //"518 - NAPOLI CENTRALE", e nell'attributo "value" un codice ottenuto combinando
+    //il numero del treno con il codice della stazione di origine, ad esempio "518;S09218"
     docDom.setContent(rispostaVT);
-    QDomElement body = docDom.documentElement().firstChildElement("body");
-    QDomElement corpocentrale = body.firstChildElement("div").nextSiblingElement("div");
-    QDomElement form = corpocentrale.firstChildElement("form");
-    QDomElement select = form.firstChildElement("p").firstChildElement("select");
-    QDomNodeList nodi = select.childNodes();
-
-    //scorre la lista dei nodi
-    //per ogni elemento "option" crea un elemento della lista, la cui chiave è il nome della stazioone
-    //mentre il codice è memorizzato nella voce corrispondente alla chiame
-    for (int j = 0; j < nodi.count(); j++)
-        lista[nodi.at(j).toElement().text()] = nodi.at(j).toElement().attribute("value");
+    QDomNodeList opzioni = docDom.elementsByTagName("option");
+    for (int j = 0; j < opzioni.count(); j++)
+    {
+        QDomElement opzione = opzioni.at(j).toElement();
+        lista[opzione.text().simplified()] = opzione.attribute("value");
+    }
 
     return lista;
-
 }
 
 //cerca nel testo la stringa "cancellato" e anche "<span class="errore">"
@@ -109,9 +225,7 @@ bool ParserTrenoViaggiaTreno::trenoSoppressoTotalmente() const
 bool ParserTrenoViaggiaTreno::analizzaRiepilogo(TrenoVT::DatiTreno& orarioTreno)
 {
     QString temp;
-    QList<QDomNode> listaNodi;
     QDomDocument documentoDOM;
-    int idx;
 
     m_rispostaVTAnalizzata = m_rispostaVTRiepilogo;
 
@@ -127,137 +241,59 @@ bool ParserTrenoViaggiaTreno::analizzaRiepilogo(TrenoVT::DatiTreno& orarioTreno)
     //rintraccia il tag body
     QDomElement body = documentoDOM.documentElement().firstChildElement("body");
     //rintraccia il tag H1 che contiene categoria e numero treno
-    temp = body.firstChildElement("h1").text();
+    temp = body.firstChildElement("h1").text().simplified();
     orarioTreno.impostaNumeroTreno(temp);
     orarioTreno.impostaCategoriaTreno(temp.section(" ", 0, 0));
 
-    //ottiene una lista di tutti gli elementi div
-    QDomNodeList elementiDiv = body.elementsByTagName("div");
-
-    QDomElement div;
-
     if (m_rispostaVTAnalizzata.contains("arrivato"))
-    {
         orarioTreno.impostaStatoTreno(TrenoVT::TrenoArrivato);
-    }
 
     if (m_rispostaVTAnalizzata.contains("ancora partito"))
-    {
         orarioTreno.impostaStatoTreno(TrenoVT::TrenoNonPartito);
-    }
 
     if (m_rispostaVTAnalizzata.contains("viaggia "))
-    {
         orarioTreno.impostaStatoTreno(TrenoVT::TrenoInViaggio);
-    }
 
     //rintraccia l'elemento DIV con gli eventuali provvedimenti di limitazione/soppressione
+    QDomNodeList elementiDiv = body.elementsByTagName("div");
     for (int i = 0; i < elementiDiv.count(); i++)
         if (elementiDiv.at(i).toElement().attribute("style").contains("B02D2D"))
-            orarioTreno.impostaDato(TrenoVT::dtProvvedimenti, elementiDiv.at(i).toElement().text());
+            orarioTreno.impostaDato(TrenoVT::dtProvvedimenti, elementiDiv.at(i).toElement().text().simplified());
 
-    //rintraccia l'elemento DIV con i dati della stazione di partenza
-    for (int i = 0; i < elementiDiv.count(); i++)
-            if (elementiDiv.at(i).toElement().text().contains("Partenza"))
-                div = elementiDiv.at(i).toElement();
-
-    //estrai i dati sulla stazione di partenza dall'elemento appena ottenuto
-    orarioTreno.impostaDato(TrenoVT::dtPartenza, div.firstChildElement("h2").text());
-    orarioTreno.impostaDato(TrenoVT::dtOrarioPartenzaProgrammato, div.firstChildElement("p").firstChildElement("strong").text());
-    orarioTreno.impostaDato(TrenoVT::dtOrarioPartenzaReale, div.firstChildElement("p").nextSiblingElement("p")
-                              .firstChildElement("strong").text());
-
-    //ottiene la lista di tutti i nodi di tipo testo
-    for(QDomNode n = div.firstChild(); !n.isNull(); n = n.nextSibling())
-    {
-        QDomText t = n.toText();
-        if (!t.isNull())
-            listaNodi.append(n);
-    }
-
-    //se la lista dei nodi è vuota allora la pagina non è completa, per evitare
-    //crash ritorna false segnalando che c'è stato un errore inaspettato
-    if (listaNodi.isEmpty())
+    //il primo blocco contiene i dati della stazione di partenza, l'ultimo quelli della stazione di arrivo
+    //se mancano la pagina non è completa, per evitare crash ritorna false segnalando che c'è stato un errore inaspettato
+    QList<QDomElement> blocchi = blocchiFermata(body);
+    if (blocchi.count() < 2)
         return false;
 
-    orarioTreno.impostaDato(TrenoVT::dtBinarioPartenzaProgrammato, testoNodo(listaNodi, 1));
-    if (listaNodi.count() == 4)
-        orarioTreno.impostaDato(TrenoVT::dtBinarioPartenzaReale, testoNodo(listaNodi, 3));
-    else
-        orarioTreno.impostaDato(TrenoVT::dtBinarioPartenzaReale, div.firstChildElement("strong").text());
+    BloccoFermata partenza = analizzaBloccoFermata(blocchi.first());
+    orarioTreno.impostaDato(TrenoVT::dtPartenza, partenza.nome);
+    orarioTreno.impostaDato(TrenoVT::dtOrarioPartenzaProgrammato, partenza.orarioProgrammato);
+    orarioTreno.impostaDato(TrenoVT::dtOrarioPartenzaReale, partenza.orario);
+    orarioTreno.impostaDato(TrenoVT::dtBinarioPartenzaProgrammato, partenza.binarioProgrammato);
+    orarioTreno.impostaDato(TrenoVT::dtBinarioPartenzaReale, partenza.binarioReale);
 
-    //rintraccia l'elemento DIV con i dati della stazione di arrivo
-    for (int i = 0; i < elementiDiv.count(); i++)
-        if (elementiDiv.at(i).toElement().text().contains("Arrivo"))
-            div = elementiDiv.at(i).toElement();
+    BloccoFermata arrivo = analizzaBloccoFermata(blocchi.last());
+    orarioTreno.impostaDato(TrenoVT::dtArrivo, arrivo.nome);
+    orarioTreno.impostaDato(TrenoVT::dtOrarioArrivoProgrammato, arrivo.orarioProgrammato);
+    orarioTreno.impostaDato(TrenoVT::dtOrarioArrivo, arrivo.orario);
+    orarioTreno.impostaDato(TrenoVT::dtBinarioArrivoProgrammato, arrivo.binarioProgrammato);
+    orarioTreno.impostaDato(TrenoVT::dtBinarioArrivoReale, arrivo.binarioReale);
 
-    //estrai i dati sulla stazione di arrivo dall'elemento appena ottenuto
-    orarioTreno.impostaDato(TrenoVT::dtArrivo, div.firstChildElement("h2").text());
-    orarioTreno.impostaDato(TrenoVT::dtOrarioArrivoProgrammato, div.firstChildElement("p").firstChildElement("strong").text());
-    orarioTreno.impostaDato(TrenoVT::dtOrarioArrivo, div.firstChildElement("p").nextSiblingElement("p")
-                              .firstChildElement("strong").text());
-
-    //ottiene la lista di tutti i nodi di tipo testo
-    listaNodi.clear();
-    for(QDomNode n = div.firstChild(); !n.isNull(); n = n.nextSibling())
-    {
-        QDomText t = n.toText();
-        if (!t.isNull())
-            listaNodi.append(n);
-    }
-    orarioTreno.impostaDato(TrenoVT::dtBinarioArrivoProgrammato, testoNodo(listaNodi, 1));
-    if (listaNodi.count() == 4)
-        orarioTreno.impostaDato(TrenoVT::dtBinarioArrivoReale, testoNodo(listaNodi, 3));
-    else
-        orarioTreno.impostaDato(TrenoVT::dtBinarioArrivoReale, div.firstChildElement("strong").text());
-
-
-    //estra il ritardo attuale per un treno in viaggio
+    //estrae il ritardo attuale e l'ultimo rilevamento per un treno in viaggio
     if (m_rispostaVTAnalizzata.contains("viaggia "))
     {
-        //rintraccia l'elemento DIV con il ritardo attuale
-        idx = -1;
-        for (int i = 0; i < elementiDiv.count(); i++)
-            if (elementiDiv.at(i).toElement().text().contains("Il treno viaggia"))
-                idx = i;
-
-
-        if (idx != -1)
+        const QString situazione = testoSituazione(body);
+        QString localita, orario;
+        if (ultimoRilevamento(situazione, localita, orario))
         {
-            QString ritardo, transito;
-            div = elementiDiv.at(idx).toElement();
-            temp = div.firstChildElement("strong").text();
-            idx = temp.indexOf("Ultimo");
-            if (idx == -1)
-            {
-                ritardo = temp;
-                transito = "";
-            }
-            else
-            {
-                ritardo = temp.left(idx);
-                transito = temp.mid(idx);
-            }
-
-            //esistono i dati sull'ora e la località dell'ultimo transito
-            //TODO qui dovrà essere aggiunto il codice per l'aggiunta di questo transito alla lista di tutti i transiti
-            if (transito != "")
-            {
-                orarioTreno.impostaDato(TrenoVT::dtOrarioTransito, transito.section(' ', -2, -2));
-                orarioTreno.impostaDato(TrenoVT::dtUltimoRilevamento, transito.section(' ', 3, -5));
-            }
-
-            if (ritardo.contains("orario"))
-                orarioTreno.impostaDato(TrenoVT::dtRitardoTransito, QString::fromUtf8("in orario"));
-            else
-            {
-                temp = ritardo.section(' ', 5, 5);
-                if (temp == "1")
-                    orarioTreno.impostaDato(TrenoVT::dtRitardoTransito, QString::fromUtf8("1 minuto in %1").arg(ritardo.section(' ', 8, 8)));
-                else
-                    orarioTreno.impostaDato(TrenoVT::dtRitardoTransito, QString::fromUtf8("%1 minuti in %2").arg(temp).arg(ritardo.section(' ', 8, 8)));
-            }
+            orarioTreno.impostaDato(TrenoVT::dtOrarioTransito, orario);
+            orarioTreno.impostaDato(TrenoVT::dtUltimoRilevamento, localita);
         }
+
+        const QString ritardo = ritardoSituazione(situazione);
+        if (!ritardo.isEmpty())
+            orarioTreno.impostaDato(TrenoVT::dtRitardoTransito, ritardo);
     }
 
     return true;
@@ -266,7 +302,6 @@ bool ParserTrenoViaggiaTreno::analizzaRiepilogo(TrenoVT::DatiTreno& orarioTreno)
 //analizza il testo della scheda con i dettagli del treno
 bool ParserTrenoViaggiaTreno::analizzaDettagli(TrenoVT::DatiTreno& orarioTreno)
 {
-    QList<QDomNode> listaNodi;
     QDomDocument documentoDOM;
 
     m_rispostaVTAnalizzata = m_rispostaVTDettagli;
@@ -280,71 +315,26 @@ bool ParserTrenoViaggiaTreno::analizzaDettagli(TrenoVT::DatiTreno& orarioTreno)
     }
 
     QDomElement body = documentoDOM.documentElement().firstChildElement("body");
-    //ottiene la lista degli elementi div
-    QDomNodeList elementiDiv = body.elementsByTagName("div");
-    //i dati delle fermate si trovano dal secondo al penultimo elemento div
-    //ma siccome abbiamo già scritto i dati per la stazione di partenza e di arrivo
-    //ci interessano solo gli elementi dal terzo al terz'ultimo
-    for (int i = 2; i < elementiDiv.count()-2; i++)
+
+    //ogni fermata è descritta da un blocco: la classe "corpocentrale" indica le fermate non ancora effettuate
+    for (const QDomElement& div : blocchiFermata(body))
     {
-        //la fermata passa sotto la responsabilità di orarioTreno (aggiungiFermata)
+        BloccoFermata blocco = analizzaBloccoFermata(div);
         TrenoVT::Fermata *fermata = new TrenoVT::Fermata();
-        QDomElement div = elementiDiv.at(i).toElement();
-        //verifica se la fermata è già stata effettuata o no, sfruttando l'attributo class
-        if (div.attribute("class") == "corpocentrale")
-            fermata->impostaEffetuata(false);
-        else
-            fermata->impostaEffetuata(true);
-        //verifica se per caso la fermata non sia stata soppressa
+        //la fermata passa sotto la responsabilità di orarioTreno (aggiungiFermata)
+        fermata->impostaEffetuata(div.attribute("class") != "corpocentrale");
         if (div.text().contains("soppressa"))
             fermata->impostaSoppressa(true);
-        //imposta il nome della fermata
-        fermata->impostaNomeFermata(div.firstChildElement("h2").text());
-        //imposta l'ora di arriva programmata ed effettiva
-        fermata->impostaOraArrivoProgrammata(div.firstChildElement("p").firstChildElement("strong").text());
+        fermata->impostaNomeFermata(blocco.nome);
+        fermata->impostaOraArrivoProgrammata(blocco.orarioProgrammato);
         if (fermata->effettuata())
-            fermata->impostaOraArrivoReale(div.firstChildElement("p").nextSiblingElement("p").firstChildElement("strong").text());
+            fermata->impostaOraArrivoReale(blocco.orario);
         else
-            fermata->impostaOraArrivoStimata(div.firstChildElement("p").nextSiblingElement("p").firstChildElement("strong").text());
-        listaNodi.clear();
-        for(QDomNode n = div.firstChild(); !n.isNull(); n = n.nextSibling())
-        {
-            QDomText t = n.toText();
-            if (!t.isNull())
-                listaNodi.append(n);
+            fermata->impostaOraArrivoStimata(blocco.orario);
+        fermata->impostaBinarioProgrammato(blocco.binarioProgrammato);
+        fermata->impostaBinarioReale(blocco.binarioReale);
 
-        }
-        //se ci sono 4 elementi nella lista allora né binario previsto né reale sono scritti in grassetto
-        if ( listaNodi.count() == 4)
-        {
-            fermata->impostaBinarioProgrammato(testoNodo(listaNodi, 1).simplified());
-            fermata->impostaBinarioReale(testoNodo(listaNodi, 3).simplified());
-        }
-
-        //ce ne sono 3 allora le possibilità sono varie
-        //se la fermata è stata effettuata allora il binario reale è in grassetto
-        else
-            if (fermata->effettuata())
-            {
-                fermata->impostaBinarioProgrammato(testoNodo(listaNodi, 1).simplified());
-                fermata->impostaBinarioReale(div.firstChildElement("strong").text().simplified());
-            }
-        //oppure la fermata non è stata effettuata
-        else
-            //è indicato in grassetto il binario reale (evento raro ma succede)
-            if (testoNodo(listaNodi, 2).contains("Binario"))
-            {
-                fermata->impostaBinarioProgrammato(testoNodo(listaNodi, 1).simplified());
-                fermata->impostaBinarioReale(div.firstChildElement("strong").text().simplified());
-            }
-            //è indicato in grassetto il binario programmato
-            else
-            {
-                fermata->impostaBinarioProgrammato(div.firstChildElement("strong").text().simplified());
-                fermata->impostaBinarioReale(testoNodo(listaNodi, 2).simplified());
-            }
-
-    orarioTreno.aggiungiFermata(fermata);
+        orarioTreno.aggiungiFermata(fermata);
     }
 
     return true;
@@ -394,10 +384,7 @@ QString ListaVT::DatiTreno::stringaStatoTreno() const
 
 bool ParserTrenoViaggiaTreno::analizzaRiepilogoPerLista(ListaVT::DatiTreno &treno)
 {
-
     QDomDocument documentoDOM;
-    int idx;
-    QString temp;
 
     treno.cancella();
 
@@ -415,139 +402,70 @@ bool ParserTrenoViaggiaTreno::analizzaRiepilogoPerLista(ListaVT::DatiTreno &tren
     //rintraccia il tag body
     QDomElement body = documentoDOM.documentElement().firstChildElement("body");
     //rintraccia il tag H1 che contiene categoria e numero treno
-    temp = body.firstChildElement("h1").text();
-    treno.impostaDato(ListaVT::dtCategoria, temp.section(' ', 0, 0));
-    //ottiene una lista di tutti gli elementi div
-    QDomNodeList elementiDiv = body.elementsByTagName("div");
+    treno.impostaDato(ListaVT::dtCategoria, body.firstChildElement("h1").text().simplified().section(' ', 0, 0));
 
-    QDomElement div;
     //imposta lo stato del treno
-    if (m_rispostaVTAnalizzata.contains("ancora partito"))
+    const bool nonPartito = m_rispostaVTAnalizzata.contains("ancora partito");
+    const bool inViaggio = m_rispostaVTAnalizzata.contains("viaggia ");
+    const bool arrivato = m_rispostaVTAnalizzata.contains("arrivato");
+    if (nonPartito)
         treno.impostaStatoTreno(TrenoVT::TrenoNonPartito);
-
-    if (m_rispostaVTAnalizzata.contains("viaggia "))
+    if (inViaggio)
         treno.impostaStatoTreno(TrenoVT::TrenoInViaggio);
-
-    if (m_rispostaVTAnalizzata.contains("arrivato"))
+    if (arrivato)
         treno.impostaStatoTreno(TrenoVT::TrenoArrivato);
 
+    QList<QDomElement> blocchi = blocchiFermata(body);
+    if (blocchi.count() < 2)
+        return false;
 
-    //rintraccia l'elemento DIV con i dati della stazione di partenza
-    for (int i = 0; i < elementiDiv.count(); i++)
-        if (elementiDiv.at(i).toElement().text().contains("Partenza"))
-            div = elementiDiv.at(i).toElement();
-
-    //estrai i dati sulla stazione di partenza dall'elemento appena ottenuto
-    treno.impostaDato(ListaVT::dtOrigine, div.firstChildElement("h2").text());
-    treno.impostaDato(ListaVT::dtPartenzaProgrammata, div.firstChildElement("p").firstChildElement("strong").text());
+    //dati sulla stazione di partenza
+    BloccoFermata partenza = analizzaBloccoFermata(blocchi.first());
+    treno.impostaDato(ListaVT::dtOrigine, partenza.nome);
+    treno.impostaDato(ListaVT::dtPartenzaProgrammata, partenza.orarioProgrammato);
     //non cercare l'orario di partenza effettivo se il treno risulta non ancora partito
-    if (!m_rispostaVTAnalizzata.contains("ancora partito"))
-        treno.impostaDato(ListaVT::dtPartenzaEffettiva, div.firstChildElement("p").nextSiblingElement("p")
-                           .firstChildElement("strong").text());
+    if (!nonPartito)
+        treno.impostaDato(ListaVT::dtPartenzaEffettiva, partenza.orario);
 
-    //rintraccia l'elemento DIV con i dati della stazione di arrivo
-    for (int i = 0; i < elementiDiv.count(); i++)
-        if (elementiDiv.at(i).toElement().text().contains("Arrivo"))
-            div = elementiDiv.at(i).toElement();
-
-    //estrai i dati sulla stazione di arrivo dall'elemento appena ottenuto
-    treno.impostaDato(ListaVT::dtDestinazione, div.firstChildElement("h2").text());
-    treno.impostaDato(ListaVT::dtArrivoProgrammato, div.firstChildElement("p").firstChildElement("strong").text());
+    //dati sulla stazione di arrivo
+    BloccoFermata arrivo = analizzaBloccoFermata(blocchi.last());
+    treno.impostaDato(ListaVT::dtDestinazione, arrivo.nome);
+    treno.impostaDato(ListaVT::dtArrivoProgrammato, arrivo.orarioProgrammato);
     //cerca l'orario di arrivo effettivo solo se il treno risulta già arrivato
-    if (m_rispostaVTAnalizzata.contains("arrivato"))
-        treno.impostaDato(ListaVT::dtArrivoEffettivo, div.firstChildElement("p").nextSiblingElement("p")
-                           .firstChildElement("strong").text());
+    if (arrivato)
+        treno.impostaDato(ListaVT::dtArrivoEffettivo, arrivo.orario);
+
+    const QString situazione = testoSituazione(body);
 
     //cerca solo per i treni ancora in viaggio il dato sull'ultima fermata effettuata
-    if (m_rispostaVTAnalizzata.contains("viaggia "))
+    if (inViaggio)
     {
-        idx = -1;
-        for (int i = 0; i < elementiDiv.count(); i++)
-            if (elementiDiv.at(i).toElement().text().contains("Ultima fermata effettuata"))
-                idx = i+1;
-        //è stata trovato? allora estrai i dati
-        if (idx != -1)
+        QDomElement div = bloccoUltimaFermata(blocchi);
+        if (!div.isNull())
         {
-            div = elementiDiv.at(idx).toElement();
+            BloccoFermata ultima = analizzaBloccoFermata(div);
+            treno.impostaDato(ListaVT::dtUltimaFermata, ultima.nome);
+            treno.impostaDato(ListaVT::dtOrarioFermataProgrammato, ultima.orarioProgrammato);
+            treno.impostaDato(ListaVT::dtOrarioFermataEffettivo, ultima.orario);
+        }
 
-            treno.impostaDato(ListaVT::dtUltimaFermata, div.firstChildElement("h2").text());
-            treno.impostaDato(ListaVT::dtOrarioFermataProgrammato, div.firstChildElement("p").firstChildElement("strong").text());
-            treno.impostaDato(ListaVT::dtOrarioFermataEffettivo, div.firstChildElement("p").nextSiblingElement("p")
-                               .firstChildElement("strong").text());
+        QString localita, orario;
+        if (ultimoRilevamento(situazione, localita, orario))
+        {
+            treno.impostaDato(ListaVT::dtOrarioTransito, orario);
+            treno.impostaDato(ListaVT::dtUltimoRilevamento, localita);
         }
     }
 
-    //cerca il ritardo in arrivo per un treno già arrivato
-    if (m_rispostaVTAnalizzata.contains("arrivato"))
+    //ritardo in arrivo per un treno già arrivato, ritardo attuale per un treno in viaggio
+    if (arrivato || inViaggio)
     {
-        idx = -1;
-        for (int i = 0; i < elementiDiv.count(); i++)
-            if (elementiDiv.at(i).toElement().text().contains("Il treno e' arrivato"))
-                idx = i;
-        if (idx != -1)
-        {
-            div = elementiDiv.at(idx).toElement();
-            //il treno è arrivato in orario, non c'è ragione di estrarre il ritardo
-            if (div.text().contains("orario"))
-                treno.impostaDato(ListaVT::dtRitardoTransito, QString::fromUtf8("In orario"));
-            else
-            {
-                QString minuti = div.text().section(' ', 6, 6);
-                QString ritOAnticipo = div.text().section(' ', 9, 9);
-                if (minuti == "1")
-                    temp = QString::fromUtf8("1 minuto in %1").arg(ritOAnticipo);
-                else
-                    temp = QString::fromUtf8("%1 minuti in %2").arg(minuti).arg(ritOAnticipo);
-
-                treno.impostaDato(ListaVT::dtRitardoTransito, temp);
-            }
-        }
+        QString ritardo = ritardoSituazione(situazione);
+        if (arrivato && ritardo == "in orario")
+            ritardo = QString::fromUtf8("In orario");
+        if (!ritardo.isEmpty())
+            treno.impostaDato(ListaVT::dtRitardoTransito, ritardo);
     }
 
-    //cerca il ritardo per i treni ancora in viaggio
-    if (m_rispostaVTAnalizzata.contains("viaggia "))
-    {
-        idx = -1;
-        for (int i = 0; i < elementiDiv.count(); i++)
-            if (elementiDiv.at(i).toElement().text().contains("Il treno viaggia"))
-                idx = i;
-
-
-        if (idx != -1)
-        {
-            QString ritardo, transito;
-            div = elementiDiv.at(idx).toElement();
-            temp = div.firstChildElement("strong").text();
-            idx = temp.indexOf("Ultimo");
-            if (idx == -1)
-            {
-                ritardo = temp;
-                transito = "";
-            }
-            else
-            {
-                ritardo = temp.left(idx);
-                transito = temp.mid(idx);
-            }
-
-            //esistono i dati sull'ora e la località dell'ultimo transito
-            if (transito != "")
-            {
-                treno.impostaDato(ListaVT::dtOrarioTransito, transito.section(' ', -2, -2));
-                treno.impostaDato(ListaVT::dtUltimoRilevamento, transito.section(' ', 3, -5));
-            }
-
-            if (ritardo.contains("orario"))
-                treno.impostaDato(ListaVT::dtRitardoTransito, QString::fromUtf8("in orario"));
-            else
-            {
-                temp = ritardo.section(' ', 5, 5);
-                if (temp == "1")
-                    treno.impostaDato(ListaVT::dtRitardoTransito, QString::fromUtf8("1 minuto in %1").arg(ritardo.section(' ', 8, 8)));
-                else
-                    treno.impostaDato(ListaVT::dtRitardoTransito, QString::fromUtf8("%1 minuti in %2").arg(temp).arg(ritardo.section(' ', 8, 8)));
-            }
-        }
-    }
     return true;
 }
