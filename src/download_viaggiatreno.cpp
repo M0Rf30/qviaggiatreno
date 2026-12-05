@@ -232,7 +232,7 @@ void DownloadViaggiaTreno::richiestaHTTPDettagliTreno(DownloadViaggiaTrenoItem *
 //dati il suo numero ed il codice della stazione di origine
 void DownloadViaggiaTreno::richiestaHTTPDettagliTrenoConOrigine(DownloadViaggiaTrenoItem *item)
 {
-    inviaGet(item, QString(s_urlBaseVT + "/scheda?dettaglio=visualizza&numeroTreno=%1&&codLocOrig=%2&tipoRicerca=numero&lang=IT")
+    inviaGet(item, QString(s_urlBaseVT + "/scheda?dettaglio=visualizza&numeroTreno=%1&codLocOrig=%2&tipoRicerca=numero&lang=IT")
              .arg(item->dato("Numero"), item->dato("CodiceStazione")));
 }
 
