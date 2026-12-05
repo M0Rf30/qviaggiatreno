@@ -201,6 +201,8 @@ void SchedaTreno::downloadItaloFinito(const QString& numero, const QByteArray& r
 {
     if (numero != this->numero())
         return;
+    //i dati di Italo sostituiscono la scheda: al prossimo aggiornamento si riparte dal riepilogo di ViaggiaTreno
+    m_riepilogoScaricato = false;
     if (!erroreRete.isEmpty())
     {
         downloadFallito(erroreRete);

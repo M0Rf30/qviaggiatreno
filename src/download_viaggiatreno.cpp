@@ -351,18 +351,14 @@ void DownloadViaggiaTreno::downloadEffettuato()
     //se la scheda è ancora aperta notifica l'esito, altrimenti non fare nulla
     if (scheda)
     {
-        //errori di rete o HTTP (es. 500 di ViaggiaTreno) e treni non previsti: prova il servizio Italo
-        //(l'item passa a richiestaHTTPItalo, che lo elimina al termine)
-        //anche la variante con stazione di origine interroga /numero, quindi usa lo stesso fallback
+        //errori di rete o HTTP (es. 500 di ViaggiaTreno, qualunque sia la richiesta) e treni non previsti:
+        //prova il servizio Italo (l'item passa a richiestaHTTPItalo, che lo elimina al termine)
+        //così all'utente non viene mai mostrato il testo d'errore di ViaggiaTreno
         const bool riepilogo = item->tipoScheda() == RiepilogoTreno || item->tipoScheda() == RiepilogoTrenoConOrigine;
         if (reply->error() != QNetworkReply::NoError)
         {
-            if (riepilogo)
-            {
-                richiestaHTTPItalo(item);
-                return;
-            }
-            scheda->downloadFallito(reply->errorString());
+            richiestaHTTPItalo(item);
+            return;
         }
         else
         {
