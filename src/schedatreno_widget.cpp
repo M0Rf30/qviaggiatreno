@@ -90,7 +90,9 @@ void WidgetDisambiguaNumeroTreno::sceltaTreno()
 {
     QListWidgetItem *item = lista->currentItem();
 
-    emit numeroDisambiguato(item->data(Qt::UserRole).toString().section(";",1));
+    //il valore è "NUMERO;CODICE;DATA": si tiene anche la data, altrimenti i giorni diversi
+    //dello stesso treno sarebbero indistinguibili
+    emit numeroDisambiguato(item->data(Qt::UserRole).toString().section(";",1,2));
 }
 
 
