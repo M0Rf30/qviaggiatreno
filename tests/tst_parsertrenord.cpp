@@ -128,7 +128,7 @@ private Q_SLOTS:
         QCOMPARE(primo.gravita(), TrenordVT::AvvisoCritico);
         QCOMPARE(primo.stato(), QString::fromUtf8("Criticità"));
         QCOMPARE(primo.direttrice(), QString("Como-Milano-Rho (S11)"));
-        QCOMPARE(primo.orario(), QDateTime(QDate(2026, 10, 7), QTime(4, 56), QTimeZone::UTC).toLocalTime());
+        QCOMPARE(primo.orario(), QDateTime(QDate(2026, 10, 7), QTime(4, 56), Qt::UTC).toLocalTime());
         QVERIFY(primo.testo().startsWith("LINEA S11\n"));
         QVERIFY(primo.testo().contains("guasto agli impianti di circolazione nella stazione di Milano Certosa"));
         QVERIFY(primo.testo().contains("- 25219 (COMO S.GIOVANNI 05:45 - RHO 07:17) termina a MILANO PORTA GARIBALDI"));

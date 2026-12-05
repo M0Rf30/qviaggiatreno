@@ -210,14 +210,9 @@ QList<StazioneVT::DatiTreno> analizzaTreni(const QDomNodeList &nodi, int inizio,
 
 bool ParserStazioneViaggiaTreno::analizza()
 {
-    const QDomDocument::ParseResult risultato = m_docDOM.setContent(m_rispostaVT);
-    if (!risultato)
-    {
-        m_err = risultato.errorMessage;
-        m_riga = static_cast<int>(risultato.errorLine);
-        m_col = static_cast<int>(risultato.errorColumn);
+    // overload con errore in uscita: esiste anche su Qt 6.4 (ParseResult è dal 6.5)
+    if (!m_docDOM.setContent(m_rispostaVT, false, &m_err, &m_riga, &m_col))
         return false;
-    }
 
     //recupera l'elemento body
     QDomElement body = m_docDOM.documentElement().firstChildElement("body");

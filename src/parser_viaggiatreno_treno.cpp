@@ -36,11 +36,11 @@ QString testoNodo(const QList<QDomNode> &lista, int i)
 } // namespace
 
 // memorizza messaggio, riga e colonna dell'ultimo errore di analisi
-void ParserTrenoViaggiaTreno::impostaErrore(const QDomDocument::ParseResult &risultato)
+void ParserTrenoViaggiaTreno::impostaErrore(const QString &messaggio, int riga, int colonna)
 {
-    m_err = risultato.errorMessage;
-    m_riga = static_cast<int>(risultato.errorLine);
-    m_col = static_cast<int>(risultato.errorColumn);
+    m_err = messaggio;
+    m_riga = riga;
+    m_col = colonna;
 }
 
 ParserTrenoViaggiaTreno::ParserTrenoViaggiaTreno(SchedaQViaggiaTreno* scheda)
@@ -115,10 +115,11 @@ bool ParserTrenoViaggiaTreno::analizzaRiepilogo(TrenoVT::DatiTreno& orarioTreno)
 
     m_rispostaVTAnalizzata = m_rispostaVTRiepilogo;
 
-    const QDomDocument::ParseResult risultato = documentoDOM.setContent(m_rispostaVTAnalizzata);
-    if (!risultato)
+    QString messaggio;
+    int riga = 0, colonna = 0;
+    if (!documentoDOM.setContent(m_rispostaVTAnalizzata, false, &messaggio, &riga, &colonna))
     {
-        impostaErrore(risultato);
+        impostaErrore(messaggio, riga, colonna);
         return false;
     }
 
@@ -270,10 +271,11 @@ bool ParserTrenoViaggiaTreno::analizzaDettagli(TrenoVT::DatiTreno& orarioTreno)
 
     m_rispostaVTAnalizzata = m_rispostaVTDettagli;
 
-    const QDomDocument::ParseResult risultato = documentoDOM.setContent(m_rispostaVTAnalizzata);
-    if (!risultato)
+    QString messaggio;
+    int riga = 0, colonna = 0;
+    if (!documentoDOM.setContent(m_rispostaVTAnalizzata, false, &messaggio, &riga, &colonna))
     {
-        impostaErrore(risultato);
+        impostaErrore(messaggio, riga, colonna);
         return false;
     }
 
@@ -401,10 +403,11 @@ bool ParserTrenoViaggiaTreno::analizzaRiepilogoPerLista(ListaVT::DatiTreno &tren
 
     //analizza il testo della risposta di viaggiatreno
     m_rispostaVTAnalizzata = m_rispostaVTRiepilogo;
-    const QDomDocument::ParseResult risultato = documentoDOM.setContent(m_rispostaVTAnalizzata);
-    if (!risultato)
+    QString messaggio;
+    int riga = 0, colonna = 0;
+    if (!documentoDOM.setContent(m_rispostaVTAnalizzata, false, &messaggio, &riga, &colonna))
     {
-        impostaErrore(risultato);
+        impostaErrore(messaggio, riga, colonna);
         return false;
     }
 

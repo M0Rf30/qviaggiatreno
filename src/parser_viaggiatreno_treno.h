@@ -228,7 +228,7 @@ public:
 
 
 private:
-    void impostaErrore(const QDomDocument::ParseResult &risultato);
+    void impostaErrore(const QString &messaggio, int riga, int colonna);
 
     SchedaQViaggiaTreno *m_scheda = nullptr;
     QString m_rispostaVTDettagli, m_rispostaVTRiepilogo, m_rispostaVTAnalizzata;

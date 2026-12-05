@@ -283,15 +283,16 @@ void SchedaListaTreni::apriFile(const QString& filename)
         return;
     }
 
-    const QDomDocument::ParseResult risultato = m_dom.setContent(&fileaperto);
-    if (!risultato)
+    QString messaggio;
+    int riga = 0, colonna = 0;
+    if (!m_dom.setContent(&fileaperto, false, &messaggio, &riga, &colonna))
     {
         //errore nel parsing
         QMessageBox msgBox;
         msgBox.setIcon(QMessageBox::Critical);
         msgBox.setText(QString::fromUtf8("Errore durante la lettura della lista di treni."));
         msgBox.setDetailedText(QString::fromUtf8("Ricevuto messaggio di errore %1 alla riga %2, colonna %3.")
-                               .arg(risultato.errorMessage).arg(risultato.errorLine).arg(risultato.errorColumn));
+                               .arg(messaggio).arg(riga).arg(colonna));
         msgBox.exec();
         return;
     }
