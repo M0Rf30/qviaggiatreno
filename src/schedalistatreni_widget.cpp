@@ -20,6 +20,7 @@
 
 #include "schedalistatreni.h"
 #include "items.h"
+#include "parser_json_viaggiatreno.h"
 
 #include <QApplication>
 #include <QDialogButtonBox>
@@ -94,7 +95,7 @@ void WidgetListaTreni::itemAttivato(QTableWidgetItem* item)
 
     if ((riga == ListaVT::rigaOrigine) || (riga == ListaVT::rigaDestinazione) || (riga == ListaVT::rigaUltimaFermata))
         if (item->text() != "")
-            emit(apriSchedaStazione(ParserViaggiaTrenoBase::sostituisciNomeStazione(item->text()), true));
+            emit(apriSchedaStazione(sostituisciNomeStazione(item->text()), true));
 }
 
 //aggiunge un treno al widget

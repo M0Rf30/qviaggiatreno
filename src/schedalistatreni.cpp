@@ -21,6 +21,7 @@
 #include "schedalistatreni.h"
 #include "download_viaggiatreno.h"
 #include "parser_italo.h"
+#include "parser_json_viaggiatreno.h"
 #include "qviaggiatreno.h"
 #include "schedatreno.h"
 #include "utils.h"
@@ -55,9 +56,6 @@ SchedaListaTreni::SchedaListaTreni(QViaggiaTreno* parent, const unsigned int int
     m_widget->impostaTitolo(titolo(true));
     m_widget->ridimensionaColonne();
 
-    //imposta il parser
-    m_parser = new ParserTrenoViaggiaTreno(this);
-
     //imposta connessioni
     connect(this, &SchedaListaTreni::statoCambiato, parent, &QViaggiaTreno::aggiornaStatoScheda);
     connect(this, &SchedaListaTreni::nomeSchedaCambiato, parent, &QViaggiaTreno::aggiornaNomeScheda);
@@ -69,10 +67,7 @@ SchedaListaTreni::SchedaListaTreni(QViaggiaTreno* parent, const unsigned int int
     });
     connect(this, &SchedaListaTreni::GuiNonSincronizzata, parent, &QViaggiaTreno::sincronizzaGUI);
     connect(this, &SchedaListaTreni::messaggioStatus, parent, &QViaggiaTreno::mostraMessaggioStatusBar);
-    connect(this, qOverload<quint32, const QString&>(&SchedaListaTreni::downloadRiepilogoTreno),
-            qViaggiaTreno()->downloadViaggiaTreno(), qOverload<quint32, const QString&>(&DownloadViaggiaTreno::downloadRiepilogoTreno));
-    connect(this, qOverload<quint32, const QString&, const QString&>(&SchedaListaTreni::downloadRiepilogoTreno),
-            qViaggiaTreno()->downloadViaggiaTreno(), qOverload<quint32, const QString&, const QString&>(&DownloadViaggiaTreno::downloadRiepilogoTreno));
+    connect(this, &SchedaListaTreni::downloadTreno, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadTreno);
 }
 
 SchedaListaTreni::~SchedaListaTreni()
@@ -156,58 +151,43 @@ void SchedaListaTreni::aggiorna()
     prossimoTreno();
 }
 
-void SchedaListaTreni::downloadFinito(const QString &rispostaVT)
+//andamento del treno scaricato da ViaggiaTreno
+void SchedaListaTreni::downloadTrenoFinito(const QString& numero, const AndamentoTreno& andamento)
 {
-    ListaVT::DatiTreno* treno;
     //procedi solo se nel frattempo non è stato cancellato il numero del treno attuale
     //questo succede ad esempio se nel frattempo il treno è stato rimosso dalla lista dei treni
-    if (m_trenoAttuale != "")
-    {
-        treno = m_listatreni.value(m_trenoAttuale);
-        m_parser->impostaRispostaVTRiepilogo(rispostaVT);
+    if (numero != m_trenoAttuale || !m_listatreni.contains(numero))
+        return;
 
-        //sono possibili 6 risposte
-        //1) il numero del treno non è valido
-        //2) il treno non è partito ancora
-        //3) il treno è in viaggio
-        //4) il treno è già arrivato
-        //5) il treno è stato soppresso totalmente
-        //6) il numero treno è ambiguo
-        //nei casi 1)  5) e 6) non è necessario fare il parsing della risposta...
-        //verifichiamo quindi se siamo in questa situazione e nel caso aggiorniamo immediatamente il treno
-        //o lasciamo risolvere all'utente l'ambiguità sul numero treno
+    TrenoVT::DatiTreno dati;
+    impostaDatiTreno(andamento, dati);
+    m_listatreni.value(numero)->aggiornaDaTreno(dati);
+    completaTreno();
+}
 
-        if (m_parser->trenoNonPrevisto())
-        {
-            treno->cancella();
-            treno->impostaStatoTreno(TrenoVT::TrenoNonPrevisto);
-        }
-        else if (m_parser->trenoSoppressoTotalmente())
-        {
-            treno->cancella();
-            treno->impostaStatoTreno(TrenoVT::TrenoCancellato);
-        }
-        else if (m_parser->numeroTrenoAmbiguo())
-        {
-            m_trenoAmbiguo = m_trenoAttuale;
-            ferma();
-            m_idNumeroAmbiguo = addWidget(new WidgetDisambiguaNumeroTreno(this, treno->numero(), m_parser->listaCodiciTreno(rispostaVT)));
-            setCurrentIndex(m_idNumeroAmbiguo);
-            cambiaStato(statoErrore);
-            return;
-        }
-        else
-        {
-            if (!m_parser->analizzaRiepilogoPerLista(*treno))
-            {
-                cambiaStato(statoErrore);
-                 treno->impostaStatoTreno(TrenoVT::DatiSconosciuti);
-                return;
-            }
-        }
+//ViaggiaTreno ha più corse con questo numero: si chiede all'utente quale scegliere
+void SchedaListaTreni::downloadTrenoAmbiguo(const QString& numero, const QMap<QString, QString>& listaCodiciTreno)
+{
+    if (numero != m_trenoAttuale || !m_listatreni.contains(numero))
+        return;
 
-        completaTreno();
-    }
+    m_trenoAmbiguo = m_trenoAttuale;
+    ferma();
+    m_idNumeroAmbiguo = addWidget(new WidgetDisambiguaNumeroTreno(this, numero, listaCodiciTreno));
+    setCurrentIndex(m_idNumeroAmbiguo);
+    cambiaStato(statoErrore);
+}
+
+//né ViaggiaTreno né Italo hanno il treno
+void SchedaListaTreni::downloadTrenoNonPrevisto(const QString& numero)
+{
+    if (numero != m_trenoAttuale || !m_listatreni.contains(numero))
+        return;
+
+    ListaVT::DatiTreno* treno = m_listatreni.value(numero);
+    treno->cancella();
+    treno->impostaStatoTreno(TrenoVT::TrenoNonPrevisto);
+    completaTreno();
 }
 
 void SchedaListaTreni::downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete)
@@ -524,12 +504,7 @@ void SchedaListaTreni::prossimoTreno()
         return;
 
     m_trenoAttuale = m_codatreni.dequeue();
-
-
-    if (m_listatreni[m_trenoAttuale]->codiceOrigine().isEmpty())
-        emit (downloadRiepilogoTreno(idScheda(), m_trenoAttuale));
-    else
-        emit (downloadRiepilogoTreno(idScheda(), m_trenoAttuale, m_listatreni[m_trenoAttuale]->codiceOrigine()));
+    emit downloadTreno(idScheda(), m_trenoAttuale, m_listatreni[m_trenoAttuale]->codiceOrigine());
 }
 
 void SchedaListaTreni::salvaScheda(QSettings& settings)

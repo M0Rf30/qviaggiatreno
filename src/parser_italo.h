@@ -1,7 +1,7 @@
 #ifndef PARSER_ITALO_H
 #define PARSER_ITALO_H
 
-#include "parser_viaggiatreno_treno.h"
+#include "modello_viaggiatreno.h"
 
 class ParserItalo
 {

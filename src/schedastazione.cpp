@@ -23,6 +23,7 @@
 #include "download_viaggiatreno.h"
 #include "utils.h"
 #include "parser_stazione_italo.h"
+#include "parser_json_viaggiatreno.h"
 
 #include <QInputDialog>
 #include <QLineEdit>
@@ -34,12 +35,8 @@ SchedaStazione::SchedaStazione(QViaggiaTreno* parent, const QString& nome, bool 
     m_stazione = nome;
     m_codice = QString();
     m_stato = statoNuovaScheda;
-    m_documentoDom = nullptr;
     m_idTabella = m_idNomeSbagliato = m_idNomeAmbiguo = -1;
     m_nomeEsatto = nomeEsatto;
-
-    //imposta il parser
-    m_parser = new ParserStazioneViaggiaTreno(this);
 
     //imposta i modelli
     m_arrivi = new ModelloStazione(this, false);
@@ -132,99 +129,62 @@ void SchedaStazione::aggiorna()
 
 }
 
-//questo slot viene richiamato quando è finito il download della risposta dal sito di viaggiatreno
-void SchedaStazione::downloadFinito(const QString& rispostaVT)
+//risultati della ricerca per nome: una sola stazione (o il nome esatto) apre il tabellone, altrimenti si sceglie
+void SchedaStazione::downloadStazioniTrovate(const QList<StazioneTrovata>& stazioni)
 {
+    m_codiciStazioni.clear();
+    for (const StazioneTrovata& stazione : stazioni)
+        m_codiciStazioni.insert(stazione.nome, stazione.codice);
 
-    //imposta nel parser la risposta di ViaggiaTreno
-    m_parser->impostaRispostaVT(rispostaVT);
-
-
-    //controlla se è stata trovata la stazione e in caso contrario mostra finestra di errore
-    if (m_parser->stazioneNonTrovata())
+    if (stazioni.size() == 1)
     {
-        m_vtInAttesa = false;
-        m_erroreVT = QStringLiteral("ViaggiaTreno: stazione non trovata");
-        if (m_italoDisponibile)
+        cambiaCodiceStazione(stazioni.first().codice);
+        return;
+    }
+
+    //si è chiesto di aprire una scheda usando esattamente il nome passato?
+    if (m_nomeEsatto)
+    {
+        for (const StazioneTrovata& stazione : stazioni)
         {
-            aggiornaTabelloni();
-            return;
+            if (!QString::compare(m_stazione, stazione.nome, Qt::CaseInsensitive))
+            {
+                cambiaCodiceStazione(stazione.codice);
+                return;
+            }
         }
-        ferma();
-        m_fermataPerNome = true;
+    }
+
+    //nessuna stazione con quel nome oppure più stazioni fra cui scegliere
+    const bool trovate = !stazioni.isEmpty();
+    m_vtInAttesa = false;
+    m_erroreVT = trovate ? QStringLiteral("ViaggiaTreno: selezionare la stazione esatta")
+                         : QStringLiteral("ViaggiaTreno: stazione non trovata");
+    if (m_italoDisponibile)
+    {
+        aggiornaTabelloni();
+        return;
+    }
+    ferma();
+    m_fermataPerNome = true;
+    if (trovate)
+    {
+        m_idNomeAmbiguo = addWidget(new WidgetDisambiguaNome(this, m_codiciStazioni));
+        setCurrentIndex(m_idNomeAmbiguo);
+    }
+    else
+    {
         m_idNomeSbagliato = addWidget(creaWidgetErroreNome());
         setCurrentIndex(m_idNomeSbagliato);
-        cambiaStato(statoErrore);
-        return;
     }
+    cambiaStato(statoErrore);
+}
 
-
-    //controlla se ViaggiaTreno ha segnalato che il nome è ambiguo
-    //in tale caso prepara un widget per la selezione
-    if (m_parser->nomeStazioneAmbiguo())
-    {
-        //si è chiesto di aprire una scheda usando esattamente il nome passato?
-        if (m_nomeEsatto)
-        {
-            //ottiene dal parser la lista dei codici stazioni
-            QMap<QString, QString> listaCodici = m_parser->listaCodiciStazioni(rispostaVT);
-
-            //scorre la lista e cerca se esiste una stazione con ESATTAMENTE lo stesso nome
-            QMapIterator<QString, QString> it(listaCodici);
-            while (it.hasNext())
-            {
-                it.next();
-                if (!QString::compare(m_stazione, it.key(), Qt::CaseInsensitive))
-                {
-                    //trovato nome stazione identico, cambia il codice stazione ed esci
-                    cambiaCodiceStazione(it.value());
-                    return;
-                }
-
-            }
-
-        }
-
-        m_erroreVT = QStringLiteral("ViaggiaTreno: selezionare la stazione esatta");
-        m_vtInAttesa = false;
-        if (m_italoDisponibile)
-        {
-            aggiornaTabelloni();
-            return;
-        }
-        ferma();
-        m_fermataPerNome = true;
-        m_idNomeAmbiguo = addWidget(new WidgetDisambiguaNome(this, m_parser->listaCodiciStazioni(rispostaVT)));
-        setCurrentIndex(m_idNomeAmbiguo);
-        cambiaStato(statoErrore);
-        return;
-    }
-
-    if (!m_parser->analizza())
-    {
-        m_vtInAttesa = false;
-        m_erroreVT = QStringLiteral("ViaggiaTreno: errore nell'analisi del tabellone");
-        if (m_italoDisponibile)
-        {
-            aggiornaTabelloni();
-            return;
-        }
-        //errore nel parsing
-        m_arriviVT.clear();
-        m_partenzeVT.clear();
-        m_vtDisponibile = false;
-        m_arrivi->aggiornaModello({});
-        m_partenze->aggiornaModello({});
-        cambiaStato(statoErrore);
-        m_widgetStazione->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: errore nell'analisi della risposta di ViaggiaTreno"), true);
-        return;
-    }
-
-    //se la stazione è richiesta con il solo codice il nome restituito da ViaggiaTreno è vuoto: si mantiene quello attuale
-    if (!m_parser->stazione().isEmpty())
-        m_stazione = m_parser->stazione();
-    m_arriviVT = m_parser->arrivi();
-    m_partenzeVT = m_parser->partenze();
+//tabelloni di arrivi e partenze scaricati dal servizio JSON per il codice della stazione
+void SchedaStazione::downloadTabelloni(const QList<StazioneVT::DatiTreno>& arrivi, const QList<StazioneVT::DatiTreno>& partenze)
+{
+    m_arriviVT = arrivi;
+    m_partenzeVT = partenze;
     m_vtDisponibile = true;
     m_vtInAttesa = false;
     m_erroreVT.clear();
@@ -404,7 +364,7 @@ void SchedaStazione::itemAttivato(const QModelIndex& index)
      const ModelloStazione *modello = qobject_cast<const ModelloStazione*>(indice_originale.model());
 
      if (col == StazioneVT::colStazione)
-         emit(apriSchedaStazione(ParserViaggiaTrenoBase::sostituisciNomeStazione(modello->data(indice_originale, Qt::DisplayRole).toString()), true));
+         emit(apriSchedaStazione(sostituisciNomeStazione(modello->data(indice_originale, Qt::DisplayRole).toString()), true));
 
      if (col == StazioneVT::colNumero)
          emit(apriSchedaTreno(modello->data(indice_originale, Qt::DisplayRole).toString(),
@@ -417,7 +377,7 @@ void SchedaStazione::cambiaCodiceStazione(const QString& nuovoCodice)
 {
     m_codice = nuovoCodice;
     //Italo in viaggio ragiona per nome: si usa quello della stazione scelta
-    const QString nomeScelto = m_parser->listaCodiciStazioni(m_parser->rispostaVT()).key(nuovoCodice);
+    const QString nomeScelto = m_codiciStazioni.key(nuovoCodice);
     if (!nomeScelto.isEmpty())
         m_stazione = nomeScelto;
     setCurrentIndex(m_idTabella);

@@ -19,18 +19,13 @@
  ***************************************************************************/
 
 
-#ifndef PARSER_VIAGGIATRENO_TRENO_H
-#define PARSER_VIAGGIATRENO_TRENO_H
+#ifndef MODELLO_VIAGGIATRENO_H
+#define MODELLO_VIAGGIATRENO_H
 
-#include <QDomDocument>
 #include <QList>
 #include <QMap>
 #include <QString>
 #include <memory>
-
-#include "parser_viaggiatreno_base.h"
-
-class SchedaQViaggiaTreno;
 
 namespace TrenoVT
 {
@@ -153,6 +148,8 @@ public:
     DatiTreno(const QString& numero);
 
     void cancella();
+    //copia nella riga della lista i dati del treno (stato, orari, ultima fermata effettuata)
+    void aggiornaDaTreno(const TrenoVT::DatiTreno& dati);
 
     void impostaDato(Dati tipoDato, const QString& valore) {m_dati[tipoDato] = valore; }
     QString dato(Dati tipoDato) const {return m_dati[tipoDato]; }
@@ -175,66 +172,5 @@ private:
     TrenoVT::StatoTreno m_stato = TrenoVT::DatiSconosciuti;
 };
 }
-
-
-class ParserTrenoViaggiaTreno: public ParserViaggiaTrenoBase
-{
-    Q_OBJECT
-public:
-    explicit ParserTrenoViaggiaTreno(SchedaQViaggiaTreno *scheda);
-
-    void inizializza();
-
-    //imposta il testo della risposta di viaggiatreno contenente il riepilogo del treno
-    //che dovrà essere analizzata dal parser
-    void impostaRispostaVTRiepilogo(const QString& rispostaVT) {m_rispostaVTRiepilogo = rispostaVT;}
-    //imposta il testo della risposta di viaggiatreno contenente i dettagli del treno
-    //che dovrà essere analizzata dal parser
-    void impostaRispostaVTDettagli(const QString& rispostaVT) {m_rispostaVTDettagli = rispostaVT;}
-
-    //analizza il testo della risposta di viaggiatreno e restituisce true se non sono incontrati errori sintattici
-    bool analizzaRiepilogo(TrenoVT::DatiTreno& orarioTreno);
-    bool analizzaDettagli(TrenoVT::DatiTreno& orarioTreno);
-    //analizza il riepilogo ma estrai dati necessari alla scheda Lista Treni
-    bool analizzaRiepilogoPerLista(ListaVT::DatiTreno &treno);
-
-    //restituisce true se il numero treno non è stato trovato
-    bool trenoNonPrevisto() const;
-    //restituisce true se il treno è stato soppresso totalmente
-    bool trenoSoppressoTotalmente() const;
-    //restituisce true se il numero del treno è ambiguo
-    //cioè se esistono più treni con lo stesso numero
-    bool numeroTrenoAmbiguo() const;
-    //restituisce una QMap con una corrispodenza Numero/origine treno<->Codice treno
-    //utile quando ViaggiaTreno segnala che il numero del treno è ambiguo e produce una lista con numero treno
-    //seguito da origine del treno
-    //esempio se si cerca "518" ViaggiaTreno restituirà
-    //"518 - NAPOLI CENTRALE"
-    //"518 - SARONNO"
-    QMap<QString, QString> listaCodiciTreno(const QString& rispostaVT );
-
-    //restituisce riga dove è stato incontrato errore
-    int rigaErrore() const {return m_riga;}
-    //restituisce colonna dove è stato incontrato errore
-    int colErrore() const {return m_col;}
-    //restituisce il messaggio di errore
-    QString errore() const {return m_err;}
-    //restituisce il testo della risposta di viaggiatreno con il riepilogo
-    QString rispostaVTRiepilogo() const {return m_rispostaVTRiepilogo;}
-    // restituisce il testo della risposta di viaggiatreno con i dettagli
-    QString rispostaVTDettagli() const {return m_rispostaVTDettagli;}
-    //restituisce il testo dell'ultima risposta di viaggiatreno analizzata
-    QString rispostaVTAnalizzata() const {return m_rispostaVTAnalizzata;}
-
-
-private:
-    void impostaErrore(const QString &messaggio, int riga, int colonna);
-
-    SchedaQViaggiaTreno *m_scheda = nullptr;
-    QString m_rispostaVTDettagli, m_rispostaVTRiepilogo, m_rispostaVTAnalizzata;
-    int m_riga = -1, m_col = -1;
-    QString m_err;
-};
-
 
 #endif

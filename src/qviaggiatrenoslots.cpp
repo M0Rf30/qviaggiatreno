@@ -38,7 +38,6 @@
 #include "schedalistatreni.h"
 #include "schedastazione.h"
 #include "schedatreno.h"
-#include "schedaavvisitrenord.h"
 #include "qviaggiatreno.h"
 #include "utils.h"
 #include "qledindicator.h"
@@ -155,10 +154,11 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, int intervallo)
         if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsTreno)
         {
             SchedaTreno* scheda = qobject_cast<SchedaTreno*>(it.value());
-            //una ricerca per numero senza origine riusa qualsiasi scheda aperta con lo stesso numero,
-            //anche già risolta a una corsa: altrimenti ogni ricerca apre una scheda in più.
+            //una ricerca per numero senza origine riusa una scheda aperta con lo stesso numero ancora da risolvere,
+            //così le ricerche ripetute non aprono schede in più. Una scheda già risolta a una corsa non blocca
+            //la lista di scelta: se l'utente sceglie la stessa corsa, verificaCorsaDuplicata chiude la nuova scheda.
             //Per aprire un treno con lo stesso numero su un'altra rete si usa la scheda della stazione
-            if (!QString::compare(treno, scheda->numero()))
+            if (!QString::compare(treno, scheda->numero()) && scheda->codiceOrigine().isEmpty())
             {
                 //esiste già una scheda con questo nome, selezionala ed esci
                 m_schede->setCurrentWidget(scheda);
@@ -365,29 +365,6 @@ SchedaListaTreni* QViaggiaTreno::nuovaListaTreni()
     return scheda;
 }
 
-SchedaAvvisiTrenord* QViaggiaTreno::nuovaSchedaAvvisiTrenord()
-{
-    //crea la scheda
-    SchedaAvvisiTrenord* scheda = new SchedaAvvisiTrenord(this);
-
-    //aggiorna la lista delle schede e aggiunge la scheda al tabwidget,
-    //assicurandosi che diventi la scheda corrente
-    m_listaSchede.insert(scheda->idScheda(), scheda);
-    m_schede->addTab(scheda, QIcon(":img/trenord.png"), scheda->titolo());
-    m_schede->setCurrentWidget(scheda);
-
-    //avvia la scheda ed aggiorna il timer
-    scheda->aggiorna();
-    scheda->avvia();
-
-    sincronizzaGUI(scheda->idScheda());
-
-    //disattiva la voce di menu per creare scheda avvisi trenord visto che non ha senso averne più di una
-    m_avvisiTrenordAct->setDisabled(true);
-
-    return scheda;
-}
-
 void QViaggiaTreno::chiudiScheda(int id)
 {
     //ottiene un puntatore alla scheda corrente
@@ -400,11 +377,6 @@ void QViaggiaTreno::chiudiScheda(int id)
 
             //elimina scheda dalle rispettiva lista
             m_listaSchede.remove(scheda->idScheda());
-
-            //verifica se la scheda era la scheda con gli avvisi Trenord
-            //ed in caso positivo riabilita la corrispondente voce di menu
-            if (scheda->tipoScheda() == SchedaQViaggiaTreno::tsAvvisiTrenord)
-                m_avvisiTrenordAct->setEnabled(true);
 
             //infine cancella scheda e item
             delete scheda;
@@ -485,7 +457,6 @@ void QViaggiaTreno::schedaCambiata(int indice)
 
                 m_listaToolbar->setVisible(true);
             }; break;
-    case SchedaQViaggiaTreno::tsAvvisiTrenord: break;
     }
 
 }

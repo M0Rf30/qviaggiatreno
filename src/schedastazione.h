@@ -22,11 +22,10 @@
 #ifndef SCHEDASTAZIONE_H
 #define SCHEDASTAZIONE_H
 
-#include <QDomDocument>
 #include <QListWidget>
 #include <QSortFilterProxyModel>
 #include "schedaviaggiatreno.h"
-#include "parser_viaggiatreno_stazione.h"
+#include "modello_stazione.h"
 
 #include "ui_wgtstazione.h"
 
@@ -77,7 +76,8 @@ public Q_SLOTS:
     void cambiaCodiceStazione(const QString& nuovoCodice);
     void modificaNomeStazione();
 
-    void downloadFinito(const QString& rispostaVT) override;
+    void downloadStazioniTrovate(const QList<StazioneTrovata>& stazioni) override;
+    void downloadTabelloni(const QList<StazioneVT::DatiTreno>& arrivi, const QList<StazioneVT::DatiTreno>& partenze) override;
     void downloadFallito(const QString& errore) override;
 
     //slot collegati ai widget della scheda (pubblici perché connessi da WidgetStazione)
@@ -104,8 +104,8 @@ private:
     void richiediStazioneItalo();
     void aggiornaTabelloni();
     WidgetStazione* m_widgetStazione;
-    QDomDocument *m_documentoDom;
-    ParserStazioneViaggiaTreno *m_parser;
+    //codici delle stazioni trovate per nome (nome → codice), usati per scegliere la stazione
+    QMap<QString, QString> m_codiciStazioni;
 
     ModelloStazione *m_arrivi,  *m_partenze;
     QSortFilterProxyModel *m_filtroArrivi, *m_filtroPartenze;

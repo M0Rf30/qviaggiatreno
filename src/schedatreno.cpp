@@ -32,15 +32,11 @@ SchedaTreno::SchedaTreno(QViaggiaTreno *parent, const QString &numero, const uns
     m_numero = numero;
     m_codiceStazioneOrigine = QString();
     m_idTabelle = m_idNumeroSbagliato = m_idNumeroAmbiguo = -1;
-    m_riepilogoScaricato = false;
 
     //crea il widget con le tabelle
     m_widget = new WidgetDatiTreno(this);
     m_idTabelle = addWidget(m_widget);
     setCurrentIndex(m_idTabelle);
-
-    //imposta il parser
-    m_parser = new ParserTrenoViaggiaTreno(this);
 
     m_orarioTreno.inizializza();
     m_widget->inizializza();
@@ -53,14 +49,7 @@ SchedaTreno::SchedaTreno(QViaggiaTreno *parent, const QString &numero, const uns
         parent->nuovaStazione(stazione, nomeEsatto);
     });
     connect(this, &SchedaTreno::messaggioStatus, parent, &QViaggiaTreno::mostraMessaggioStatusBar);
-    connect(this, qOverload<quint32, const QString&>(&SchedaTreno::downloadRiepilogoTreno),
-            qViaggiaTreno()->downloadViaggiaTreno(), qOverload<quint32, const QString&>(&DownloadViaggiaTreno::downloadRiepilogoTreno));
-    connect(this, qOverload<quint32, const QString&, const QString&>(&SchedaTreno::downloadRiepilogoTreno),
-            qViaggiaTreno()->downloadViaggiaTreno(), qOverload<quint32, const QString&, const QString&>(&DownloadViaggiaTreno::downloadRiepilogoTreno));
-    connect(this, qOverload<quint32, const QString&>(&SchedaTreno::downloadDettagliTreno),
-            qViaggiaTreno()->downloadViaggiaTreno(), qOverload<quint32, const QString&>(&DownloadViaggiaTreno::downloadDettagliTreno));
-    connect(this, qOverload<quint32, const QString&, const QString&>(&SchedaTreno::downloadDettagliTreno),
-            qViaggiaTreno()->downloadViaggiaTreno(), qOverload<quint32, const QString&, const QString&>(&DownloadViaggiaTreno::downloadDettagliTreno));
+    connect(this, &SchedaTreno::downloadTreno, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadTreno);
 }
 
 
@@ -91,94 +80,19 @@ void SchedaTreno::aggiorna()
         m_idNumeroAmbiguo = -1;
     }
 
-    //è impostato il codice di origine della stazione?
-    if (m_codiceStazioneOrigine.isEmpty())
-        //no, allora effettua un download "normale
-        emit (downloadRiepilogoTreno(idScheda(), numero()));
-    else
-        //si, allora passa al segnale di download anche il codice
-        emit (downloadRiepilogoTreno(idScheda(), numero(), codiceOrigine()));
+    //il codice di origine, se presente, è "CODICE" oppure "CODICE;MILLIS" dopo la scelta da una lista
+    emit downloadTreno(idScheda(), numero(), codiceOrigine());
 }
 
-void SchedaTreno::downloadFinito(const QString &rispostaVT)
+//andamento del treno scaricato da ViaggiaTreno
+void SchedaTreno::downloadTrenoFinito(const QString& numero, const AndamentoTreno& andamento)
 {
-    //inizializza solo se si sta scaricando il riepilogo;
-    if (!m_riepilogoScaricato)
-        {
-        m_widget->inizializza();
-        m_parser->inizializza();
-        //TODO per il momento inizializza l'orario del treno ad ogni nuovo download della scheda di riepilogo
-        //ma quando si memorizzeranno i transiti bisogna analizzare caso per caso la situazione...
-        m_orarioTreno.inizializza();
-        }
-
-    if (!m_riepilogoScaricato)
-      {
-        m_parser->impostaRispostaVTRiepilogo(rispostaVT);
-        //cerca prima di tutto se il treno è previsto, in caso contrario esci subito
-        if (m_parser->trenoNonPrevisto())
-        {
-            m_widget->impostaStato(TrenoVT::TrenoNonPrevisto);
-            m_ultimoAgg = QDateTime::currentDateTime();
-            m_widget->impostaAggiornamento(QLocale().toString(m_ultimoAgg, QLocale::ShortFormat));
-            return;
-        }
-
-        //ora cerca se per caso il treno è stato soppresso e se è così esci subito
-
-        if (m_parser->trenoSoppressoTotalmente())
-        {
-            m_widget->impostaStato(TrenoVT::TrenoCancellato);
-            m_ultimoAgg = QDateTime::currentDateTime();
-            m_widget->impostaAggiornamento(QLocale().toString(m_ultimoAgg, QLocale::ShortFormat));
-            cambiaStato(statoMonitoraggioAttivo);
-            return;
-        }
-
-        //controlla se ViaggiaTreno ha segnalato che il numero è ambiguo
-        //in tale caso prepara un widget per la selezione
-        if (m_parser->numeroTrenoAmbiguo())
-        {
-            ferma();
-            m_idNumeroAmbiguo = addWidget(new WidgetDisambiguaNumeroTreno(this, numero(),
-                                                                          m_parser->listaCodiciTreno(rispostaVT)));
-            setCurrentIndex(m_idNumeroAmbiguo);
-            cambiaStato(statoErrore);
-            return;
-        }
-
-
-
-        //a questo punto si può analizzare il riepilogo
-        if (!m_parser->analizzaRiepilogo(m_orarioTreno))
-        {
-             //c'è stato un errore, visualizza un testo di avviso
-            cambiaStato(statoErrore);
-            m_widget->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: errore nell'analisi della risposta di ViaggiaTreno"), true);
-             m_riepilogoScaricato = false;
-            return;
-        }
-
-        // è andato tutto bene, scarica la scheda con i dettagli
-        if (m_codiceStazioneOrigine.isEmpty())
-            emit (downloadDettagliTreno(idScheda(), numero()));
-        else
-            emit (downloadDettagliTreno(idScheda(), numero(), codiceOrigine()));
-        m_riepilogoScaricato = true;
-        //ed esci
+    if (numero != this->numero())
         return;
-    }
-
-    //analizza la scheda con i dettagli del treno
-    m_parser->impostaRispostaVTDettagli(rispostaVT);
-    m_riepilogoScaricato = false;
-    if (!m_parser->analizzaDettagli(m_orarioTreno))
-    {
-        //c'è stato un errore, visualizza un testo di avviso
-        cambiaStato(statoErrore);
-        m_widget->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: errore nell'analisi della risposta di ViaggiaTreno"), true);
-        return;
-    }
+    setCurrentIndex(m_idTabelle);
+    m_widget->inizializza();
+    m_orarioTreno.inizializza();
+    impostaDatiTreno(andamento, m_orarioTreno);
 
     m_ultimoAgg = QDateTime::currentDateTime();
     m_widget->aggiornaTreno(m_orarioTreno);
@@ -187,11 +101,34 @@ void SchedaTreno::downloadFinito(const QString &rispostaVT)
     m_widget->impostaAggiornamento(m_ultimoAgg.toString("dd/MM/yyyy hh:mm"));
 }
 
+//ViaggiaTreno ha più corse con questo numero: si chiede all'utente quale scegliere
+void SchedaTreno::downloadTrenoAmbiguo(const QString& numero, const QMap<QString, QString>& listaCodiciTreno)
+{
+    if (numero != this->numero())
+        return;
+    ferma();
+    m_idNumeroAmbiguo = addWidget(new WidgetDisambiguaNumeroTreno(this, numero, listaCodiciTreno));
+    setCurrentIndex(m_idNumeroAmbiguo);
+    cambiaStato(statoErrore);
+}
+
+//né ViaggiaTreno né Italo hanno il treno
+void SchedaTreno::downloadTrenoNonPrevisto(const QString& numero)
+{
+    if (numero != this->numero())
+        return;
+    setCurrentIndex(m_idTabelle);
+    m_widget->inizializza();
+    m_orarioTreno.inizializza();
+    m_widget->impostaStato(TrenoVT::TrenoNonPrevisto);
+    m_ultimoAgg = QDateTime::currentDateTime();
+    m_widget->impostaAggiornamento(QLocale().toString(m_ultimoAgg, QLocale::ShortFormat));
+    cambiaStato(statoMonitoraggioAttivo);
+}
+
 //il download è fallito: la scheda non deve restare bloccata a metà del ciclo riepilogo/dettagli
 void SchedaTreno::downloadFallito(const QString& errore)
 {
-    //al prossimo aggiornamento si deve ripartire dal riepilogo
-    m_riepilogoScaricato = false;
     SchedaQViaggiaTreno::downloadFallito(errore);
     m_widget->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: %1").arg(errore), true);
 }
@@ -201,14 +138,13 @@ void SchedaTreno::downloadItaloFinito(const QString& numero, const QByteArray& r
 {
     if (numero != this->numero())
         return;
-    //i dati di Italo sostituiscono la scheda: al prossimo aggiornamento si riparte dal riepilogo di ViaggiaTreno
-    m_riepilogoScaricato = false;
     if (!erroreRete.isEmpty())
     {
         downloadFallito(erroreRete);
         return;
     }
 
+    setCurrentIndex(m_idTabelle);
     m_widget->inizializza();
     m_orarioTreno.inizializza();
     ParserItalo parser;

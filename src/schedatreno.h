@@ -23,7 +23,8 @@
 #define SCHEDATRENO_H
 
 #include "schedaviaggiatreno.h"
-#include "parser_viaggiatreno_treno.h"
+#include "parser_json_viaggiatreno.h"
+#include "modello_viaggiatreno.h"
 
 #include <QLabel>
 #include <QListWidget>
@@ -46,27 +47,21 @@ public:
 
 public slots:
     void aggiorna() override;
-    void downloadFinito(const QString& rispostaVT) override;
+    void downloadTrenoFinito(const QString& numero, const AndamentoTreno& andamento) override;
+    void downloadTrenoAmbiguo(const QString& numero, const QMap<QString, QString>& listaCodiciTreno) override;
+    void downloadTrenoNonPrevisto(const QString& numero) override;
     void downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
     void downloadFallito(const QString& errore) override;
     void cambiaCodiceOrigine(const QString& nuovoCodice);
 
-private slots:
-
-
 private:
     QString m_numero, m_codiceStazioneOrigine;
     int m_idTabelle, m_idNumeroSbagliato, m_idNumeroAmbiguo;
-    bool m_riepilogoScaricato;
     WidgetDatiTreno* m_widget;
     TrenoVT::DatiTreno m_orarioTreno;
-    ParserTrenoViaggiaTreno * m_parser;
 
 signals:
-    void downloadRiepilogoTreno(quint32, const QString&);
-    void downloadRiepilogoTreno(quint32, const QString&, const QString&);
-    void downloadDettagliTreno(quint32, const QString&);
-    void downloadDettagliTreno(quint32, const QString&, const QString&);
+    void downloadTreno(quint32 idScheda, const QString& numero, const QString& codiceCorsa);
     void codiceOrigineCambiato(SchedaTreno* scheda);
 };
 

@@ -29,15 +29,18 @@
 #include <QSettings>
 #include <QTimer>
 #include <QString>
+#include <QMap>
+#include "parser_json_viaggiatreno.h"
 
 class QViaggiaTreno;
+struct AndamentoTreno;
 
 //Questa è la classe base da cui derivano tutte le classi per le schede di monitoraggio
 class SchedaQViaggiaTreno : public QStackedWidget
 {
 Q_OBJECT
 public:
-    enum TipoScheda {tsStazione, tsTreno, tsListaTreni, tsAvvisiTrenord};
+    enum TipoScheda {tsStazione, tsTreno, tsListaTreni};
 
     SchedaQViaggiaTreno(QViaggiaTreno *parent, TipoScheda ts, const unsigned int intervalloStandard);
     //restituisce un puntatore all'istanza della classe QViaggiaTreno
@@ -69,9 +72,18 @@ public:
 
 public Q_SLOTS:
     virtual void aggiorna();
-    virtual void downloadFinito(const QString&) {}
+    //risultati della ricerca di stazioni per nome (vuoto se nessuna stazione corrisponde)
+    virtual void downloadStazioniTrovate(const QList<StazioneTrovata>&) {}
+    //tabelloni (arrivi e partenze) di una stazione scaricati dal servizio JSON
+    virtual void downloadTabelloni(const QList<StazioneVT::DatiTreno>&, const QList<StazioneVT::DatiTreno>&) {}
     //risposta del servizio Italo (numero del treno, risposta grezza ed eventuale errore di rete)
     virtual void downloadItaloFinito(const QString&, const QByteArray&, const QString& = QString()) {}
+    //andamento di un treno scaricato dal servizio JSON di ViaggiaTreno
+    virtual void downloadTrenoFinito(const QString&, const AndamentoTreno&) {}
+    //più corse con lo stesso numero: etichetta data/ora → "NUMERO;CODICE;MILLIS"
+    virtual void downloadTrenoAmbiguo(const QString&, const QMap<QString, QString>&) {}
+    //nessuno dei servizi ha dati sulla corsa
+    virtual void downloadTrenoNonPrevisto(const QString&) {}
     //chiamato dal livello di rete quando il download è fallito: la scheda passa in stato di errore
     virtual void downloadFallito(const QString& errore);
     virtual void stampa() {}

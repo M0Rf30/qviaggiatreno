@@ -30,6 +30,9 @@
 #include <QPair>
 #include <QQueue>
 #include <QString>
+#include <functional>
+
+#include "parser_json_viaggiatreno.h"
 
 class QViaggiaTreno;
 class DownloadViaggiaTreno;
@@ -59,34 +62,23 @@ public slots:
 	//richiede il tabellone della stazione a Italo in viaggio; la generazione scarta le risposte superate
 	void downloadStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione);
 
-	//mette in coda la richiesta di scaricare da ViaggiaTreno la scheda di riepilogo di un treno, fornendone il numero
-	void downloadRiepilogoTreno(quint32 idScheda, const QString& numero);
-
-	//mette in coda la richiesta di scaricare da ViaggiaTreno la scheda di riepilogo di un treno, fornendo il numero
-	//e il codice della stazione di origine
-	void downloadRiepilogoTreno(quint32 idScheda, const QString &numero, const QString& codiceStazOrigine);
-
-	//mette in coda la richiesta di scaricare da ViaggiaTreno la scheda con i dettagli di un treno, fornendone il numero
-	void downloadDettagliTreno(quint32 idScheda, const QString& numero);
-
-	//mette in coda la richiesta di scaricare da ViaggiaTreno la scheda con i dettagli di un treno
-	//fornendo il numero e il codice della stazione di origine
-	void downloadDettagliTreno(quint32 idScheda, const QString &numero, const QString& codiceStazOrigine);
+	//mette in coda la richiesta di scaricare l'andamento di un treno dal servizio JSON di ViaggiaTreno.
+	//codiceCorsa è vuoto per la ricerca per numero, oppure "CODICE" (stazione di origine) o "CODICE;MILLIS"
+	//(partenza della corsa scelta tra quelle proposte)
+	void downloadTreno(quint32 idScheda, const QString& numero, const QString& codiceCorsa);
 
     //avvia il download
     void avvia();
 
 
 private:
-	void inviaPost(DownloadViaggiaTrenoItem *item, const QString& percorso,
-				   const QList<QPair<QString, QString>>& parametri);
-	void inviaGet(DownloadViaggiaTrenoItem *item, const QString& indirizzo);
+	void inviaGetJson(DownloadViaggiaTrenoItem *item, const QString& percorso,
+					  std::function<void(QNetworkReply*)> gestore);
 	void richiestaHTTPStazioneConNome(DownloadViaggiaTrenoItem *item);
 	void richiestaHTTPStazioneConCodice(DownloadViaggiaTrenoItem *item);
-	void richiestaHTTPRiepilogoTreno(DownloadViaggiaTrenoItem* item);
-	void richiestaHTTPRiepilogoTrenoConOrigine(DownloadViaggiaTrenoItem *item);
-	void richiestaHTTPDettagliTreno(DownloadViaggiaTrenoItem *item);
-	void richiestaHTTPDettagliTrenoConOrigine(DownloadViaggiaTrenoItem * item);
+	void richiestaHTTPTreno(DownloadViaggiaTrenoItem *item);
+	void richiestaAndamentoTreno(DownloadViaggiaTrenoItem *item, const QString& codiceOrigine, const QString& millis);
+	void gestisciCorseTreno(DownloadViaggiaTrenoItem *item, QList<CorsaTreno> corse);
 	void richiestaHTTPItalo(DownloadViaggiaTrenoItem *item);
 	void richiestaHTTPStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione);
 
@@ -103,7 +95,6 @@ private:
 
 private slots:
 	void download();
-    void downloadEffettuato();
     void downloadItaloEffettuato();
     void controllaViaggiaTreno();
     void controlloTerminato();
@@ -118,8 +109,7 @@ private:
 };
 
 //l'enum elenca i tipi diversi di dati possibili scaricabili da viaggiatreno
-enum TipoSchedaViaggiaTreno {StazioneConNome, StazioneConCodice, RiepilogoTreno, RiepilogoTrenoConOrigine,
-							 DettagliTreno, DettagliTrenoConOrigine};
+enum TipoSchedaViaggiaTreno {StazioneConNome, StazioneConCodice, Treno};
 
 //questa classe memorizza i dati di ogni singolo download
 class DownloadViaggiaTrenoItem : public QObject

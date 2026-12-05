@@ -20,7 +20,8 @@
 
 
 #include "schedatreno.h"
-#include "parser_viaggiatreno_treno.h"
+#include "modello_viaggiatreno.h"
+#include "parser_json_viaggiatreno.h"
 #include "schedalistatreni.h"
 
 #include <QGridLayout>
@@ -351,7 +352,7 @@ void WidgetDatiTreno::inizializza()
 //Questo slot viene attivato quando si fa click sul nome di una stazione. Viene emesso un segnale per attivare l'apertura della scheda della stazione corrispondente
 void WidgetDatiTreno::linkAttivato(const QString& testo)
 {
-    emit apriSchedaStazione(ParserViaggiaTrenoBase::sostituisciNomeStazione(testo), true);
+    emit apriSchedaStazione(sostituisciNomeStazione(testo), true);
 }
 
 void WidgetDatiTreno::itemAttivato(QTableWidgetItem* item)
@@ -359,7 +360,7 @@ void WidgetDatiTreno::itemAttivato(QTableWidgetItem* item)
         int col = item->column();
 
         if (col == TrenoVT::colFermata)
-        emit(apriSchedaStazione(ParserViaggiaTrenoBase::sostituisciNomeStazione(item->text()), true));
+        emit(apriSchedaStazione(sostituisciNomeStazione(item->text()), true));
 
 }
 

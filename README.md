@@ -6,11 +6,11 @@ QViaggiaTreno è un front-end grafico a ViaggiaTreno, il servizio web di Trenita
 
 ## Compilazione
 
-Dipendenze: CMake, un compilatore C++17, Qt 6 (>= 6.4) con i moduli Core, Gui, Widgets, Network, Xml e Test, e libxml2.
+Dipendenze: CMake, un compilatore C++17, Qt 6 (>= 6.4) con i moduli Core, Gui, Widgets, Network, Xml e Test.
 
-* Debian/Ubuntu: `sudo apt install cmake g++ qt6-base-dev qt6-base-dev-tools libxml2-dev`
-* Arch: `sudo pacman -S cmake gcc qt6-base libxml2`
-* Fedora: `sudo dnf install cmake gcc-c++ qt6-qtbase-devel libxml2-devel`
+* Debian/Ubuntu: `sudo apt install cmake g++ qt6-base-dev qt6-base-dev-tools`
+* Arch: `sudo pacman -S cmake gcc qt6-base`
+* Fedora: `sudo dnf install cmake gcc-c++ qt6-qtbase-devel`
 
 ```
 cmake -B build -DCMAKE_BUILD_TYPE=Release

@@ -203,29 +203,7 @@ void ParserItalo::aggiornaTreno(TrenoVT::DatiTreno& treno) const
 
 void ParserItalo::aggiornaLista(ListaVT::DatiTreno& treno) const
 {
-    treno.cancella();
-    treno.impostaStatoTreno(m_riepilogo.statoTreno());
-    treno.impostaDato(ListaVT::dtCategoria, m_riepilogo.categoriaTreno());
-    const QPair<ListaVT::Dati, TrenoVT::Dati> corrispondenze[] = {
-        {ListaVT::dtOrigine, TrenoVT::dtPartenza},
-        {ListaVT::dtDestinazione, TrenoVT::dtArrivo},
-        {ListaVT::dtPartenzaProgrammata, TrenoVT::dtOrarioPartenzaProgrammato},
-        {ListaVT::dtPartenzaEffettiva, TrenoVT::dtOrarioPartenzaReale},
-        {ListaVT::dtArrivoProgrammato, TrenoVT::dtOrarioArrivoProgrammato},
-        {ListaVT::dtArrivoEffettivo, TrenoVT::dtOrarioArrivo},
-        {ListaVT::dtUltimoRilevamento, TrenoVT::dtUltimoRilevamento},
-        {ListaVT::dtOrarioTransito, TrenoVT::dtOrarioTransito},
-        {ListaVT::dtRitardoTransito, TrenoVT::dtRitardoTransito}
-    };
-    for (const auto& coppia : corrispondenze)
-        treno.impostaDato(coppia.first, m_riepilogo.dato(coppia.second));
-    if (!m_riepilogo.dato(TrenoVT::dtProvvedimenti).isEmpty())
-        treno.impostaDato(ListaVT::dtRitardoTransito, m_riepilogo.dato(TrenoVT::dtProvvedimenti));
-    for (const TrenoVT::Fermata& fermata : m_fermate)
-        if (fermata.effettuata())
-        {
-            treno.impostaDato(ListaVT::dtUltimaFermata, fermata.nomeFermata());
-            treno.impostaDato(ListaVT::dtOrarioFermataProgrammato, fermata.oraArrivoProgrammata());
-            treno.impostaDato(ListaVT::dtOrarioFermataEffettivo, fermata.oraArrivoReale());
-        }
+    TrenoVT::DatiTreno dati;
+    aggiornaTreno(dati);
+    treno.aggiornaDaTreno(dati);
 }

@@ -32,12 +32,10 @@
 #include <QTabWidget>
 #include <QToolBar>
 
-#include "schedaavvisitrenord.h"
 #include "schedastazione.h"
 #include "schedalistatreni.h"
 #include "qviaggiatreno.h"
 #include "download_viaggiatreno.h"
-#include "download_trenord.h"
 #include "qledindicator.h"
 #include "debug_rete.h"
 
@@ -52,7 +50,6 @@ QViaggiaTreno::QViaggiaTreno()
 
     //crea una istanza delle varie classi per il download
     m_downloadViaggiaTreno = new DownloadViaggiaTreno(this, m_nam);
-    m_downloadTrenord = new DownloadTrenord(this, m_nam);
 
     creaAzioni();
     creaMenu();
@@ -105,11 +102,6 @@ void QViaggiaTreno::creaAzioni()
     m_nuovaListaTreniAct->setStatusTip(QString::fromUtf8("Controlla una lista di treni con ViaggiaTreno"));
     m_nuovaListaTreniAct->setIcon(QIcon::fromTheme("view-sort-ascending"));
     connect(m_nuovaListaTreniAct, &QAction::triggered, this, &QViaggiaTreno::nuovaListaTreni);
-
-    m_avvisiTrenordAct = new QAction(QString::fromUtf8("Avvisi Trenord"), this);
-    m_avvisiTrenordAct->setStatusTip(QString::fromUtf8("Controlla gli avvisi di Trenord"));
-    m_avvisiTrenordAct->setIcon(QIcon(":/img/trenord.png"));
-    connect(m_avvisiTrenordAct, &QAction::triggered, this, &QViaggiaTreno::nuovaSchedaAvvisiTrenord);
 
     m_intervalloAct = new QAction(QString::fromUtf8("Cambia intervallo aggiornamento..."), this);
     m_intervalloAct->setStatusTip(QString::fromUtf8("Cambia l'intervallo di aggiornamento della scheda corrente"));
@@ -213,8 +205,6 @@ void QViaggiaTreno::creaMenu()
     m_viaggiatrenoMenu->addAction(m_nuovoTrenoAct);
     m_viaggiatrenoMenu->addAction(m_nuovaListaTreniAct);
     m_viaggiatrenoMenu->addSeparator();
- //TODO rimossa temporaneamente voce scheda trenord ripristinare
- //   m_viaggiatrenoMenu->addAction(m_avvisiTrenordAct);
     m_viaggiatrenoMenu->addSeparator();
  //TODO: rimuovere commenti quando sarà pronto il codice per l'esportazione/stampa
  //   m_viaggiatrenoMenu->addAction(m_esportaSchedaAct);
@@ -270,8 +260,6 @@ void QViaggiaTreno::creaToolBar()
     m_mainToolBar->addAction(m_nuovaStazioneAct);
     m_mainToolBar->addAction(m_nuovoTrenoAct);
     m_mainToolBar->addAction(m_nuovaListaTreniAct);
-    //TODO rimossaa icona scheda trenod da toolbar ripristinare
-   // m_mainToolBar->addAction(m_avvisiTrenordAct);
     m_mainToolBar->addSeparator();
  //TODO: rimuovere commenti quando sarà pronto il codice per l'esportazione/stampa
 //    m_mainToolBar->addAction(m_stampaSchedaAct);
@@ -418,13 +406,6 @@ void QViaggiaTreno::ripristinaSchede()
                 scheda->apriFile(nomefile);
         }
 
-        if (tipo == "avvisi trenord")
-        {
-            SchedaAvvisiTrenord *scheda = nuovaSchedaAvvisiTrenord();
-            const int intervallo = settings.value("intervallo").toInt();
-            if (intervallo > 0)
-                scheda->impostaIntervallo(intervallo);
-        }
         settings.endGroup();
     }
     //seleziona come scheda corrente la scheda che era selezionata al momento della chiusura

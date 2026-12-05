@@ -1,7 +1,7 @@
 #ifndef PARSER_STAZIONE_ITALO_H
 #define PARSER_STAZIONE_ITALO_H
 
-#include "parser_viaggiatreno_stazione.h"
+#include "modello_stazione.h"
 #include <QJsonArray>
 
 class ParserStazioneItalo

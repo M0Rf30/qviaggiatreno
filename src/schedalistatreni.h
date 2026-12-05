@@ -23,7 +23,9 @@
 #define SCHEDALISTATRENI_H
 
 #include "schedaviaggiatreno.h"
-#include "parser_viaggiatreno_treno.h"
+#include "modello_viaggiatreno.h"
+
+#include <QDomDocument>
 
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -65,10 +67,13 @@ public slots:
     void aggiungiTreni();
     void rimuoviTreni();
     void rimuoviTuttiITreni();
-    void downloadFinito(const QString& rispostaVT) override;
     void downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
     void downloadFallito(const QString& errore) override;
     void cambiaCodiceOrigine(const QString& nuovoCodice);
+
+    void downloadTrenoFinito(const QString& numero, const AndamentoTreno& andamento) override;
+    void downloadTrenoAmbiguo(const QString& numero, const QMap<QString, QString>& listaCodiciTreno) override;
+    void downloadTrenoNonPrevisto(const QString& numero) override;
 
 private slots:
 
@@ -81,7 +86,6 @@ private:
     QString m_titoloLista;
     QString m_nomefile;
     QDomDocument m_dom;
-    ParserTrenoViaggiaTreno *m_parser;
 
     QMap<QString, ListaVT::DatiTreno*> m_listatreni;
     QQueue<QString> m_codatreni;
@@ -93,13 +97,11 @@ private:
 
     void prossimoTreno();
     void completaTreno();
-    void analizzaRispostaVT(const QString& risposta, ListaVT::DatiTreno *treno);
 
     void salvaFile(const QString& filename);
 
 signals:
-    void downloadRiepilogoTreno(quint32, const QString&);
-    void downloadRiepilogoTreno(quint32, const QString&, const QString&);
+    void downloadTreno(quint32, const QString& numero, const QString& codiceOrigine);
 };
 
 class TabellaLista;
