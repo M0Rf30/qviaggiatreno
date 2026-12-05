@@ -369,7 +369,7 @@ void  SchedaListaTreni::salvaFile(const QString& filename)
         QDomElement elementoTreno = m_dom.createElement("treno");
         elementoTreno.setAttribute("numero", numero);
         if (!m_listatreni[numero]->codiceOrigine().isEmpty())
-            elementoTreno.setAttribute("codice", m_listatreni[numero]->codiceOrigine());
+            elementoTreno.setAttribute("codice", m_listatreni[numero]->codiceOrigine().section(";", 0, 0));
         lista.appendChild(elementoTreno);
     }
 

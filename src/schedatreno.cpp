@@ -202,7 +202,8 @@ void SchedaTreno::salvaScheda(QSettings& settings)
     settings.setValue("tipo scheda", "treno");
     settings.setValue("numero treno", numero());
     settings.setValue("intervallo", intervallo());
-    settings.setValue("codice stazione origine", codiceOrigine());
+    //la data di partenza non viene salvata perché non sarebbe più valida alla prossima apertura
+    settings.setValue("codice stazione origine", codiceOrigine().section(";", 0, 0));
 }
 
 //cambia il codice della stazione di origine ed effettua una nuova richiesta a ViaggiaTreno

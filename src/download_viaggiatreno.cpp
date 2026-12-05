@@ -215,8 +215,19 @@ void DownloadViaggiaTreno::richiestaHTTPRiepilogoTreno(DownloadViaggiaTrenoItem 
 //ed il codice della stazione di origine
 void DownloadViaggiaTreno::richiestaHTTPRiepilogoTrenoConOrigine(DownloadViaggiaTrenoItem *item)
 {
+    //il codice stazione può essere seguito dalla data di partenza ("codice;data"), usata per distinguere
+    //le corse dello stesso treno in giorni diversi
+    const QString codiceStazione = item->dato("CodiceStazione").section(QLatin1Char(';'), 0, 0);
+    const QString dataPartenza = item->dato("CodiceStazione").section(QLatin1Char(';'), 1, 1);
+    if (!dataPartenza.isEmpty())
+    {
+        inviaGet(item, QString(s_urlBaseVT + "/scheda?numeroTreno=%1&codLocOrig=%2&dataPartenza=%3&tipoRicerca=numero&lang=IT")
+                 .arg(item->dato("Numero"), codiceStazione, dataPartenza));
+        return;
+    }
+
     inviaPost(item, QStringLiteral("/numero"), {
-        {QStringLiteral("cbxTreno"), item->dato("Numero") + QLatin1Char(';') + item->dato("CodiceStazione")},
+        {QStringLiteral("cbxTreno"), item->dato("Numero") + QLatin1Char(';') + codiceStazione},
         {QStringLiteral("tipoRicerca"), QStringLiteral("numero")},
         {QStringLiteral("lang"), QStringLiteral("IT")}});
 }
@@ -232,8 +243,12 @@ void DownloadViaggiaTreno::richiestaHTTPDettagliTreno(DownloadViaggiaTrenoItem *
 //dati il suo numero ed il codice della stazione di origine
 void DownloadViaggiaTreno::richiestaHTTPDettagliTrenoConOrigine(DownloadViaggiaTrenoItem *item)
 {
-    inviaGet(item, QString(s_urlBaseVT + "/scheda?dettaglio=visualizza&numeroTreno=%1&codLocOrig=%2&tipoRicerca=numero&lang=IT")
-             .arg(item->dato("Numero"), item->dato("CodiceStazione")));
+    QString url = QString(s_urlBaseVT + "/scheda?dettaglio=visualizza&numeroTreno=%1&codLocOrig=%2")
+            .arg(item->dato("Numero"), item->dato("CodiceStazione").section(QLatin1Char(';'), 0, 0));
+    const QString dataPartenza = item->dato("CodiceStazione").section(QLatin1Char(';'), 1, 1);
+    if (!dataPartenza.isEmpty())
+        url += QStringLiteral("&dataPartenza=") + dataPartenza;
+    inviaGet(item, url + QStringLiteral("&tipoRicerca=numero&lang=IT"));
 }
 
 

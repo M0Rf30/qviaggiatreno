@@ -90,7 +90,7 @@ void WidgetDisambiguaNumeroTreno::sceltaTreno()
 {
     QListWidgetItem *item = lista->currentItem();
 
-    emit numeroDisambiguato(item->data(Qt::UserRole).toString().section(";",1,1));
+    emit numeroDisambiguato(item->data(Qt::UserRole).toString().section(";",1));
 }
 
 
