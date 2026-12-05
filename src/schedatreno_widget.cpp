@@ -47,7 +47,7 @@ WidgetDisambiguaNumeroTreno::WidgetDisambiguaNumeroTreno(SchedaQViaggiaTreno* pa
                                          " solitamente se su reti ferroviarie distinte (ad esempio RFI e FERROVIENORD) circolano due treni con"
                                          " lo stesso numero . Per risolvere questa ambiguità ViaggiaTreno propone una lista di treni con la "
                                          "relativa stazione di origine.<br/>Scegliere dalla lista sottostante"
-                                         "  oppure fare clic sul pulsante di chiusura se desiderate semplicemente chiudere questa scheda").arg(numero));
+                                         "  oppure fare doppio clic su una voce, o selezionarla e premere 'Scelta treno'; in alternativa fare clic sul pulsante di chiusura se desiderate semplicemente chiudere questa scheda").arg(numero));
     vbox->addWidget(messaggio);
     QHBoxLayout *hbox = new QHBoxLayout;
     lista= new QListWidget(this);
@@ -77,6 +77,11 @@ WidgetDisambiguaNumeroTreno::WidgetDisambiguaNumeroTreno(SchedaQViaggiaTreno* pa
 
     //connessioni
     connect(btnSceltaStazione, &QPushButton::clicked, this, &WidgetDisambiguaNumeroTreno::sceltaTreno);
+    //doppio clic su una voce: la voce diventa la corrente e si procede come con il pulsante
+    connect(lista, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *item) {
+        lista->setCurrentItem(item);
+        sceltaTreno();
+    });
     //la scheda genitore può essere una scheda treno o una lista di treni
     if (auto schedaTreno = qobject_cast<SchedaTreno*>(parent))
         connect(this, &WidgetDisambiguaNumeroTreno::numeroDisambiguato, schedaTreno, &SchedaTreno::cambiaCodiceOrigine);
