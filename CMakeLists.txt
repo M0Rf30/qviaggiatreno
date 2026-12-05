@@ -11,6 +11,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Network Xml)
+# libxml2 (parser HTML tollerante) per normalizzare le pagine di ViaggiaTreno.
+# Va cercato qui e non in src/: i target importati sono visibili solo nella
+# directory che li crea, e Qt 6.4 li interroga anche da tests/.
+find_package(LibXml2 REQUIRED)
 
 # AUTOMOC/AUTOUIC, GNUInstallDirs e policy Qt raccomandate
 qt_standard_project_setup()

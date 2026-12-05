@@ -18,8 +18,6 @@ target_link_libraries(qviaggiatreno_core PUBLIC
     Qt6::Widgets
     Qt6::Xml
 )
-# libxml2 (parser HTML tollerante) per normalizzare le pagine di ViaggiaTreno
-find_package(LibXml2 REQUIRED)
 target_link_libraries(qviaggiatreno_core PUBLIC LibXml2::LibXml2)
 
 qt_add_executable(qviaggiatreno WIN32 MACOSX_BUNDLE
