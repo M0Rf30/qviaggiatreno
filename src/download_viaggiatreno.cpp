@@ -20,6 +20,7 @@
 
 #include "download_viaggiatreno.h"
 #include "parser_viaggiatreno_base.h"
+#include "parser_viaggiatreno_treno.h"
 #include "qviaggiatreno.h"
 #include "schedaviaggiatreno.h"
 
@@ -278,6 +279,18 @@ void DownloadViaggiaTreno::downloadEffettuato()
         {
             //il file XHTML generato da viaggiatreno non è sintatticamente corretto, vanno corretti alcuni errori
             const QString risposta = ParserViaggiaTrenoBase::correggiOutputVT(QString::fromUtf8(reply->readAll()));
+            //se ViaggiaTreno non conosce il numero, prova il servizio Italo (l'item passa a richiestaHTTPItalo)
+            if (item->tipoScheda() == RiepilogoTreno)
+            {
+                ParserTrenoViaggiaTreno parser(nullptr);
+                parser.impostaRispostaVTRiepilogo(risposta);
+                if (parser.trenoNonPrevisto())
+                {
+                    richiestaHTTPItalo(item);
+                    reply->deleteLater();
+                    return;
+                }
+            }
             scheda->downloadFinito(risposta);
         }
     }
@@ -285,6 +298,47 @@ void DownloadViaggiaTreno::downloadEffettuato()
     //in questa sezione andrà aggiunta il testo della scheda alla cache se necessario
 
     //l'item non serve più, liberare memoria
+    delete item;
+}
+
+//richiede a Italo in viaggio i dati di un treno che ViaggiaTreno non riconosce
+void DownloadViaggiaTreno::richiestaHTTPItalo(DownloadViaggiaTrenoItem *item)
+{
+    QUrl url(QStringLiteral("https://italoinviaggio.italotreno.com/api/RicercaTrenoService"));
+    QUrlQuery query;
+    query.addQueryItem("TrainNumber", item->dato("Numero"));
+    url.setQuery(query);
+    QNetworkRequest request(url);
+    request.setRawHeader("Accept", "application/json");
+    request.setTransferTimeout(15000);
+    request.setOriginatingObject(item);
+    QNetworkReply *reply = m_nam->get(request);
+    connect(reply, &QNetworkReply::finished, this, &DownloadViaggiaTreno::downloadItaloEffettuato);
+}
+
+//slot
+//chiamato quando la richiesta a Italo è terminata
+void DownloadViaggiaTreno::downloadItaloEffettuato()
+{
+    QNetworkReply *reply = qobject_cast<QNetworkReply*>(sender());
+    if (!reply)
+        return;
+    reply->deleteLater();
+    DownloadViaggiaTrenoItem *item = qobject_cast<DownloadViaggiaTrenoItem*>(reply->request().originatingObject());
+    if (!item)
+        return;
+    SchedaQViaggiaTreno *scheda = m_qvt->scheda(item->idScheda());
+    if (scheda)
+    {
+        QString errore;
+        if (reply->error() != QNetworkReply::NoError)
+        {
+            const QVariant codiceHttp = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+            errore = QStringLiteral("Italo: %1").arg(codiceHttp.isValid()
+                                    ? QStringLiteral("HTTP %1").arg(codiceHttp.toInt()) : reply->errorString());
+        }
+        scheda->downloadItaloFinito(item->dato("Numero"), reply->readAll(), errore);
+    }
     delete item;
 }
 

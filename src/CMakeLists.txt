@@ -6,6 +6,7 @@ qt_add_library(qviaggiatreno_core STATIC
     parser_viaggiatreno_stazione.cpp parser_viaggiatreno_stazione.h
     parser_viaggiatreno_treno.cpp parser_viaggiatreno_treno.h
     parser_trenord.cpp parser_trenord.h
+    parser_italo.cpp parser_italo.h
     utils.cpp utils.h
 )
 target_include_directories(qviaggiatreno_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

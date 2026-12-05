@@ -70,6 +70,8 @@ public:
 public Q_SLOTS:
     virtual void aggiorna();
     virtual void downloadFinito(const QString&) {}
+    //risposta del servizio Italo (numero del treno, risposta grezza ed eventuale errore di rete)
+    virtual void downloadItaloFinito(const QString&, const QByteArray&, const QString& = QString()) {}
     //chiamato dal livello di rete quando il download è fallito: la scheda passa in stato di errore
     virtual void downloadFallito(const QString& errore);
     virtual void stampa() {}

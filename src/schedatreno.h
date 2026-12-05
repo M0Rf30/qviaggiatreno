@@ -47,6 +47,7 @@ public:
 public slots:
     void aggiorna() override;
     void downloadFinito(const QString& rispostaVT) override;
+    void downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
     void downloadFallito(const QString& errore) override;
     void cambiaCodiceOrigine(const QString& nuovoCodice);
 

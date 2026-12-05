@@ -66,6 +66,7 @@ public slots:
     void rimuoviTreni();
     void rimuoviTuttiITreni();
     void downloadFinito(const QString& rispostaVT) override;
+    void downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
     void downloadFallito(const QString& errore) override;
     void cambiaCodiceOrigine(const QString& nuovoCodice);
 
@@ -91,6 +92,7 @@ private:
     void rimuoviTreno(const QString& numero);
 
     void prossimoTreno();
+    void completaTreno();
     void analizzaRispostaVT(const QString& risposta, ListaVT::DatiTreno *treno);
 
     void salvaFile(const QString& filename);

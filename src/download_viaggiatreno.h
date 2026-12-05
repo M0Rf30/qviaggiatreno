@@ -83,10 +83,12 @@ private:
 	void richiestaHTTPRiepilogoTrenoConOrigine(DownloadViaggiaTrenoItem *item);
 	void richiestaHTTPDettagliTreno(DownloadViaggiaTrenoItem *item);
 	void richiestaHTTPDettagliTrenoConOrigine(DownloadViaggiaTrenoItem * item);
+	void richiestaHTTPItalo(DownloadViaggiaTrenoItem *item);
 
 private slots:
 	void download();
     void downloadEffettuato();
+    void downloadItaloEffettuato();
     void controllaViaggiaTreno();
     void controlloTerminato();
 

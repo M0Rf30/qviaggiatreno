@@ -20,6 +20,7 @@
 
 #include "schedalistatreni.h"
 #include "download_viaggiatreno.h"
+#include "parser_italo.h"
 #include "qviaggiatreno.h"
 #include "schedatreno.h"
 #include "utils.h"
@@ -204,25 +205,51 @@ void SchedaListaTreni::downloadFinito(const QString &rispostaVT)
             }
         }
 
-        //aggiorna la riga del treno attuale nel widget
-        m_widget->aggiornaTreno(treno);
-
-        emit messaggioStatus(QString::fromUtf8("Aggiornati dati treno %1 della lista '%2' Rimangono %3 su %4 treni da analizzare")
-                             .arg(treno->numero()).arg(titolo(true)).arg(m_codatreni.count()).arg(m_listatreni.count()));
-
-        //non ci sono altri treni in coda?
-        if (m_codatreni.isEmpty())
-            //no, cambia stato e memorizza l'ora di fine aggiornamento
-        {
-            m_trenoAttuale = "";
-            m_ultimoAgg = QDateTime::currentDateTime();
-            m_widget->impostaAggiornamento(m_ultimoAgg.toString("dd/MM/yyyy hh:mm"));
-            cambiaStato(statoMonitoraggioAttivo);
-        }
-        else
-            //si, preleva il treno successivo
-            prossimoTreno();
+        completaTreno();
     }
+}
+
+void SchedaListaTreni::downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete)
+{
+    if (numero != m_trenoAttuale || !m_listatreni.contains(numero))
+        return;
+    if (!erroreRete.isEmpty())
+    {
+        downloadFallito(erroreRete);
+        return;
+    }
+    ParserItalo parser;
+    QString errore;
+    if (!parser.analizza(risposta, numero, errore))
+    {
+        downloadFallito(errore);
+        return;
+    }
+    parser.aggiornaLista(*m_listatreni.value(numero));
+    completaTreno();
+}
+
+//aggiorna la riga del treno attuale e passa al successivo (o chiude il ciclo di aggiornamento)
+void SchedaListaTreni::completaTreno()
+{
+    ListaVT::DatiTreno *treno = m_listatreni.value(m_trenoAttuale);
+    m_widget->aggiornaTreno(treno);
+
+    emit messaggioStatus(QString::fromUtf8("Aggiornati dati treno %1 della lista '%2' Rimangono %3 su %4 treni da analizzare")
+                         .arg(treno->numero()).arg(titolo(true)).arg(m_codatreni.count()).arg(m_listatreni.count()));
+
+    //non ci sono altri treni in coda?
+    if (m_codatreni.isEmpty())
+    {
+        //no, cambia stato e memorizza l'ora di fine aggiornamento
+        m_trenoAttuale = "";
+        m_ultimoAgg = QDateTime::currentDateTime();
+        m_widget->impostaAggiornamento(m_ultimoAgg.toString("dd/MM/yyyy hh:mm"));
+        cambiaStato(statoMonitoraggioAttivo);
+    }
+    else
+        //si, preleva il treno successivo
+        prossimoTreno();
 }
 
 //il download è fallito: svuota la coda, così la scheda non resta in attesa di una risposta che non arriverà

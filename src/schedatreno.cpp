@@ -22,6 +22,7 @@
 #include "schedatreno.h"
 #include "qviaggiatreno.h"
 #include "download_viaggiatreno.h"
+#include "parser_italo.h"
 
 #include "utils.h"
 
@@ -193,6 +194,36 @@ void SchedaTreno::downloadFallito(const QString& errore)
     m_riepilogoScaricato = false;
     SchedaQViaggiaTreno::downloadFallito(errore);
     m_widget->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: %1").arg(errore), true);
+}
+
+//treno non previsto da ViaggiaTreno: la risposta arriva dal servizio Italo
+void SchedaTreno::downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete)
+{
+    if (numero != this->numero())
+        return;
+    if (!erroreRete.isEmpty())
+    {
+        downloadFallito(erroreRete);
+        return;
+    }
+
+    m_widget->inizializza();
+    m_orarioTreno.inizializza();
+    ParserItalo parser;
+    QString errore;
+    if (!parser.analizza(risposta, numero, errore))
+    {
+        cambiaStato(statoErrore);
+        m_widget->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: %1").arg(errore), true);
+        return;
+    }
+
+    parser.aggiornaTreno(m_orarioTreno);
+    m_widget->aggiornaTreno(m_orarioTreno);
+    m_ultimoAgg = QDateTime::currentDateTime();
+    cambiaStato(statoMonitoraggioAttivo);
+    emit messaggioStatus(QString::fromUtf8("Aggiornati dati treno %1 da Italo").arg(titolo(true)));
+    m_widget->impostaAggiornamento(m_ultimoAgg.toString("dd/MM/yyyy hh:mm") + QString::fromUtf8(" (fonte: Italo)"));
 }
 
 

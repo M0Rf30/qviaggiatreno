@@ -286,6 +286,9 @@ void WidgetDatiTreno::impostaStato(TrenoVT::StatoTreno stato)
                 case TrenoVT::TrenoCancellato:
                         m_stato->setText(QString::fromUtf8("Il treno oggi è stato soppresso")); break;
 
+                case TrenoVT::DatiSconosciuti:
+                        m_stato->setText(QString::fromUtf8("Stato sconosciuto")); break;
+
                 default: ;
         }
 
