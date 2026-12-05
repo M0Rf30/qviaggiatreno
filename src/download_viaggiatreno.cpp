@@ -353,9 +353,11 @@ void DownloadViaggiaTreno::downloadEffettuato()
     {
         //errori di rete o HTTP (es. 500 di ViaggiaTreno) e treni non previsti: prova il servizio Italo
         //(l'item passa a richiestaHTTPItalo, che lo elimina al termine)
+        //anche la variante con stazione di origine interroga /numero, quindi usa lo stesso fallback
+        const bool riepilogo = item->tipoScheda() == RiepilogoTreno || item->tipoScheda() == RiepilogoTrenoConOrigine;
         if (reply->error() != QNetworkReply::NoError)
         {
-            if (item->tipoScheda() == RiepilogoTreno)
+            if (riepilogo)
             {
                 richiestaHTTPItalo(item);
                 return;
@@ -367,7 +369,7 @@ void DownloadViaggiaTreno::downloadEffettuato()
             //l'XHTML generato da ViaggiaTreno non è sintatticamente corretto: viene analizzato con
             //un vero parser HTML e riscritto come XHTML ben formato
             const QString risposta = HtmlViaggiaTreno::normalizza(reply->readAll());
-            if (item->tipoScheda() == RiepilogoTreno)
+            if (riepilogo)
             {
                 ParserTrenoViaggiaTreno parser(nullptr);
                 parser.impostaRispostaVTRiepilogo(risposta);
