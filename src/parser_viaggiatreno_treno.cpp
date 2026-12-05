@@ -20,6 +20,7 @@
 
 #include "parser_viaggiatreno_treno.h"
 #include "utils.h"
+#include "xml_compat.h"
 #include <QApplication>
 #include <QPalette>
 #include <QRegularExpression>
@@ -231,7 +232,7 @@ bool ParserTrenoViaggiaTreno::analizzaRiepilogo(TrenoVT::DatiTreno& orarioTreno)
 
     QString messaggio;
     int riga = 0, colonna = 0;
-    if (!documentoDOM.setContent(m_rispostaVTAnalizzata, false, &messaggio, &riga, &colonna))
+    if (!XmlCompat::setContent(documentoDOM, m_rispostaVTAnalizzata, &messaggio, &riga, &colonna))
     {
         impostaErrore(messaggio, riga, colonna);
         return false;
@@ -308,7 +309,7 @@ bool ParserTrenoViaggiaTreno::analizzaDettagli(TrenoVT::DatiTreno& orarioTreno)
 
     QString messaggio;
     int riga = 0, colonna = 0;
-    if (!documentoDOM.setContent(m_rispostaVTAnalizzata, false, &messaggio, &riga, &colonna))
+    if (!XmlCompat::setContent(documentoDOM, m_rispostaVTAnalizzata, &messaggio, &riga, &colonna))
     {
         impostaErrore(messaggio, riga, colonna);
         return false;
@@ -392,7 +393,7 @@ bool ParserTrenoViaggiaTreno::analizzaRiepilogoPerLista(ListaVT::DatiTreno &tren
     m_rispostaVTAnalizzata = m_rispostaVTRiepilogo;
     QString messaggio;
     int riga = 0, colonna = 0;
-    if (!documentoDOM.setContent(m_rispostaVTAnalizzata, false, &messaggio, &riga, &colonna))
+    if (!XmlCompat::setContent(documentoDOM, m_rispostaVTAnalizzata, &messaggio, &riga, &colonna))
     {
         impostaErrore(messaggio, riga, colonna);
         return false;

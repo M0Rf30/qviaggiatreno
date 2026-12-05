@@ -24,6 +24,7 @@
 #include "qviaggiatreno.h"
 #include "schedatreno.h"
 #include "utils.h"
+#include "xml_compat.h"
 
 #include <QDebug>
 #include <QDir>
@@ -285,7 +286,7 @@ void SchedaListaTreni::apriFile(const QString& filename)
 
     QString messaggio;
     int riga = 0, colonna = 0;
-    if (!m_dom.setContent(&fileaperto, false, &messaggio, &riga, &colonna))
+    if (!XmlCompat::setContent(m_dom, &fileaperto, &messaggio, &riga, &colonna))
     {
         //errore nel parsing
         QMessageBox msgBox;

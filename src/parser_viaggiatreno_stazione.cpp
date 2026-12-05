@@ -20,6 +20,7 @@
 
 #include "parser_viaggiatreno_stazione.h"
 #include "utils.h"
+#include "xml_compat.h"
 #include <QApplication>
 #include <QFont>
 #include <QPalette>
@@ -149,7 +150,7 @@ bool analizzaBloccoTreno(const QDomElement& blocco, StazioneVT::DatiTreno& treno
 bool ParserStazioneViaggiaTreno::analizza()
 {
     // overload con errore in uscita: esiste anche su Qt 6.4 (ParseResult è dal 6.5)
-    if (!m_docDOM.setContent(m_rispostaVT, false, &m_err, &m_riga, &m_col))
+    if (!XmlCompat::setContent(m_docDOM, m_rispostaVT, &m_err, &m_riga, &m_col))
         return false;
 
     QDomElement body = m_docDOM.documentElement().firstChildElement("body");
