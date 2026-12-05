@@ -153,15 +153,10 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, int intervallo)
         if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsTreno)
         {
             SchedaTreno* scheda = qobject_cast<SchedaTreno*>(it.value());
-            // c'è un problema
-            //supponiamo di avere un treno con numero ambiguo (esempio 518)
-            //apro la scheda per il 518 su rete RFI
-            //ma se poi controllo solo il numero treno allora non potrò mai aprire una scheda
-            //per quello su rete FNM
-            //workaround: controllo che il codice origine sia nullo, in tal caso impedisco
-            //l'apertura di una nuova scheda
-
-            if (!QString::compare(treno, scheda->numero()) && (scheda->codiceOrigine().isEmpty()))
+            //una ricerca per numero senza origine riusa qualsiasi scheda aperta con lo stesso numero,
+            //anche già risolta a una corsa: altrimenti ogni ricerca apre una scheda in più.
+            //Per aprire un treno con lo stesso numero su un'altra rete si usa la scheda della stazione
+            if (!QString::compare(treno, scheda->numero()))
             {
                 //esiste già una scheda con questo nome, selezionala ed esci
                 m_schede->setCurrentWidget(scheda);
