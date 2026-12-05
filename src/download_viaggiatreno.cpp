@@ -351,14 +351,22 @@ void DownloadViaggiaTreno::downloadEffettuato()
     //se la scheda è ancora aperta notifica l'esito, altrimenti non fare nulla
     if (scheda)
     {
+        //errori di rete o HTTP (es. 500 di ViaggiaTreno) e treni non previsti: prova il servizio Italo
+        //(l'item passa a richiestaHTTPItalo, che lo elimina al termine)
         if (reply->error() != QNetworkReply::NoError)
+        {
+            if (item->tipoScheda() == RiepilogoTreno)
+            {
+                richiestaHTTPItalo(item);
+                return;
+            }
             scheda->downloadFallito(reply->errorString());
+        }
         else
         {
             //l'XHTML generato da ViaggiaTreno non è sintatticamente corretto: viene analizzato con
             //un vero parser HTML e riscritto come XHTML ben formato
             const QString risposta = HtmlViaggiaTreno::normalizza(reply->readAll());
-            //se ViaggiaTreno non conosce il numero, prova il servizio Italo (l'item passa a richiestaHTTPItalo)
             if (item->tipoScheda() == RiepilogoTreno)
             {
                 ParserTrenoViaggiaTreno parser(nullptr);
@@ -366,7 +374,6 @@ void DownloadViaggiaTreno::downloadEffettuato()
                 if (parser.trenoNonPrevisto())
                 {
                     richiestaHTTPItalo(item);
-                    reply->deleteLater();
                     return;
                 }
             }
