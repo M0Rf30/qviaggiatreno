@@ -23,6 +23,9 @@
 #include <QApplication>
 #include <QFont>
 #include <QPalette>
+#include <QRegularExpression>
+#include <QUrl>
+#include <QUrlQuery>
 
 
 
@@ -75,138 +78,73 @@ QMap<QString, QString> ParserStazioneViaggiaTreno::listaCodiciStazioni(const QSt
     return lista;
 }
 
-namespace {
-
-// restituisce la stringa successiva dell'iteratore, o una stringa vuota se è finito
-QString prossimaStringa(QStringListIterator &it)
+namespace
 {
-    return it.hasNext() ? it.next() : QString();
-}
 
-// analizza i nodi compresi tra inizio e fine (inclusi), ciascuno rappresenta un treno
-// partenze == true --> prospetto delle partenze (il numero di minuti di ritardo è il penultimo
-// elemento del testo), altrimenti prospetto degli arrivi (è l'ultimo elemento)
-QList<StazioneVT::DatiTreno> analizzaTreni(const QDomNodeList &nodi, int inizio, int fine, bool partenze)
+//estrae i dati di un treno da un blocco "bloccorisultato" della pagina della stazione:
+//<div class="bloccorisultato">
+//  <h2>REG 2465</h2>
+//  <div class="bloccotreno"> Per <strong>PARMA</strong> Delle ore <strong>12:15</strong>
+//       Binario Previsto: 24 Binario Reale: <strong>24</strong> ritardo 6 minuti </div>
+//  <a href="scheda?numeroTreno=2465&codLocOrig=S01700&...">Vedi scheda</a>
+//</div>
+//restituisce false se il blocco non contiene i dati attesi
+bool analizzaBloccoTreno(const QDomElement& blocco, StazioneVT::DatiTreno& treno)
 {
-    QList<StazioneVT::DatiTreno> treni;
+    //categoria e numero treno sono memorizzati nell'elemento "h2", ad es. " FR 9612"
+    QStringList catNumeroTreno = blocco.firstChildElement("h2").text().simplified().split(' ', Qt::SkipEmptyParts);
+    if (catNumeroTreno.count() < 2)
+        return false;
+    //il numero è l'ultimo elemento, la categoria può essere composta ("EC FR 9287")
+    treno.impostaNumero(catNumeroTreno.last());
+    catNumeroTreno.removeLast();
+    treno.impostaCategoria(catNumeroTreno.join(' '));
 
-    //blocco non trovato
-    if (inizio < 0 || fine < inizio)
-        return treni;
+    //i due elementi "strong" contengono il nome della stazione di origine/destinazione
+    //e l'orario teorico di arrivo/partenza
+    QDomElement bloccotreno = blocco.firstChildElement("div");
+    QDomElement stazione = bloccotreno.firstChildElement("strong");
+    treno.impostaStazione(stazione.text().simplified());
+    treno.impostaOrario(stazione.nextSiblingElement("strong").text().simplified());
 
-    for (int j = inizio; j <= fine && j < nodi.length(); j++)
+    const QString testo = bloccotreno.text().simplified();
+
+    static const QRegularExpression reBinari(
+        QStringLiteral("Binario\\s+Previsto\\s*:(.*?)Binario\\s+Reale\\s*:(.*?)(?:\\bin\\s+orario\\b|\\britardo\\b|\\banticipo\\b|$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    QRegularExpressionMatch binari = reBinari.match(testo);
+    auto binario = [](const QString& valore) {
+        const QString b = valore.simplified();
+        return (b.isEmpty() || b == "--") ? QString::fromUtf8("Sconosciuto") : b;
+    };
+    treno.impostaBinarioProgrammato(binario(binari.captured(1)));
+    treno.impostaBinarioReale(binario(binari.captured(2)));
+
+    //ritardo: "in orario", "ritardo N minuti" oppure "anticipo N minuti"
+    static const QRegularExpression reRitardo(QStringLiteral("\\b(ritardo|anticipo)\\s+(\\d+)"),
+                                              QRegularExpression::CaseInsensitiveOption);
+    QRegularExpressionMatch ritardo = reRitardo.match(testo);
+    if (ritardo.hasMatch())
     {
-        StazioneVT::DatiTreno treno;
-        //recupera l'elemento dom corrente
-        QDomElement elemento = nodi.at(j).toElement();
-        if (elemento.isNull())
-            continue;
-
-        //categoria e numero treno sono memorizzati in un elemento "h2", recuperiamolo
-        QDomElement elementoh2 = elemento.firstChildElement("h2");
-
-        //recupera dall'elemento h2 il testo, e lo separa in parole: l'ultima è il numero, le precedenti la categoria
-        //(es. "EC FR 9287" ha categoria "EC FR")
-        //il testo può avere spazi iniziali (es. "<h2> FR 9727</h2>"), che sposterebbero i campi
-        QStringList catNumeroTreno = elementoh2.text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        const int parole = catNumeroTreno.size();
-
-        //copia le rispettive stringhe nella variabile che memorizza i dati del treno
-        treno.impostaCategoria(catNumeroTreno.mid(0, qMax(parole - 1, 1)).join(QLatin1Char(' ')));
-        treno.impostaNumero(parole > 1 ? catNumeroTreno.last() : QString());
-
-        //ricava dai due elementi "<strong>" nome della stazione di origine/destinazione
-        //e l'orario teorico di arrivo/partenza
-        QDomElement bloccotreno = elemento.firstChildElement("div");
-        QDomElement stazione = bloccotreno.firstChildElement("strong");
-
-        QDomElement orario = stazione.nextSiblingElement("strong");
-        //TODO: test
-        //treno.impostaStazione(ParserViaggiaTrenoBase::sostituisciNomeStazione(stazione.text()));
-        treno.impostaStazione(stazione.text());
-        treno.impostaOrario(orario.text());
-
-        QString datitreno = bloccotreno.text();
-
-        QStringList lista = datitreno.split(" ", Qt::SkipEmptyParts);
-
-        QStringListIterator it(lista);
-
-        //cerca la stringa "Previsto:"
-        it.findNext("Previsto:");
-        QString binario = prossimaStringa(it);
-        if (binario == "--")
-            binario = QString::fromUtf8("Sconosciuto");
-        else
-        {
-            //la string successiva o è "Binario Reale:" o fa ancora parte del numero binario
-            while (it.hasNext())
-            {
-                QString next = it.next();
-                if (next != "Binario")
-                    binario += QString(" %1").arg(next);
-                else
-                    break;
-            }
-
-        }
-
-        treno.impostaBinarioProgrammato(binario);
-
-        //riporta l'iteratore in cima alla lista
-        it.toFront();
-        //cerca la stringa "Reale:"
-        it.findNext("Reale:");
-        binario = prossimaStringa(it);
-        if (binario == "--")
-            binario = QString::fromUtf8("Sconosciuto");
-        else
-        {
-            //la stringa successiva o è "in" ("in orario") o è "ritardo" (ritardo x minuti)
-            //oppure fa ancora parte del nome del binario
-            while (it.hasNext())
-            {
-                QString next = it.next();
-                if ((next != "in") && (next != "ritardo"))
-                    binario += QString(" %1").arg(next);
-                else
-                    break;
-            }
-        }
-
-        treno.impostaBinarioReale(binario);
-
-        //individua se il treno è in orario o in ritardo
-        it.toFront();
-
-        if (it.findNext("orario"))
-            treno.impostaRitardo("0");
-        else
-        {
-            //il treno non è indicato in orario (l'indicazione vale anche per treni in anticipo
-            //quindi è in ritardo
-            it.toBack();
-            if (partenze && it.hasPrevious())
-                it.previous();
-            treno.impostaRitardo(QString::fromUtf8("+%1").arg(it.hasPrevious() ? it.previous() : QString()));
-        }
-
-        //rintraccia dal link per i dettagli del treno il codice della stazione di origine
-        QString href = elemento.firstChildElement("a").attribute("href", "");
-        QString cod = href.section("&",1,1).section("=",1,1);
-
-        if (!cod.isEmpty())
-        {
-            treno.impostaCodiceOrigine(cod);
-            //aggiunge il treno solo se ha un codice stazione di origine, questo per evitare duplicati che capitano con le S LeNord
-            treni.append(treno);
-        }
+        const bool anticipo = ritardo.captured(1).compare("anticipo", Qt::CaseInsensitive) == 0;
+        treno.impostaRitardo(QString("%1%2").arg(anticipo ? "-" : "+", ritardo.captured(2)));
     }
+    else if (testo.contains("in orario", Qt::CaseInsensitive))
+        treno.impostaRitardo("0");
 
-    return treni;
+    //il codice della stazione di origine si trova nel link alla scheda del treno
+    QUrl link(blocco.firstChildElement("a").attribute("href"));
+    const QString cod = QUrlQuery(link).queryItemValue("codLocOrig");
+    //i treni senza codice stazione di origine vengono scartati, questo per evitare
+    //duplicati che capitano con le S LeNord
+    if (cod.isEmpty())
+        return false;
+    treno.impostaCodiceOrigine(cod);
+
+    return true;
 }
 
-} // namespace
+}
 
 bool ParserStazioneViaggiaTreno::analizza()
 {
@@ -214,65 +152,51 @@ bool ParserStazioneViaggiaTreno::analizza()
     if (!m_docDOM.setContent(m_rispostaVT, false, &m_err, &m_riga, &m_col))
         return false;
 
-    //recupera l'elemento body
     QDomElement body = m_docDOM.documentElement().firstChildElement("body");
+    if (body.isNull())
+        return false;
 
-    //visto che il parser non ha rilevato problemi si fa l'assunzione che la pagina inviata da viaggiatreno sia corretta
-    //quindi si suppone che l'elemento body esista
-    //in future versioni si implementerà probabilmente un algoritmo più robusto
+    //recupera nome della stazione dal titolo "Stazione di NOME"
+    static const QRegularExpression rePrefisso(QStringLiteral("^Stazione di\\s*"), QRegularExpression::CaseInsensitiveOption);
+    m_stazione = body.firstChildElement("h1").text().simplified().remove(rePrefisso);
 
-    //ottiene la lista di tutti i nodi figli
-    QDomNodeList nodi = body.childNodes();
+    m_arrivi.clear();
+    m_partenze.clear();
 
-
-    //recupera nome della stazione dal documento DOM
-    QDomElement h1 = body.firstChildElement("h1");
-    m_stazione = h1.text().section(' ', 2);
-
-    int inizioArrivi, fineArrivi, inizioPartenze, finePartenze;
-    inizioArrivi = fineArrivi = inizioPartenze = finePartenze = -1;
-    //scorre la lista alla ricerca di tutti i commenti
-    for (int idx = 0; idx < nodi.length(); idx++)
+    //i treni sono elencati in blocchi "bloccorisultato", preceduti da un commento
+    //"RISULTATI RICERCA - PARTENZE" o "RISULTATI RICERCA - ARRIVI" e da un'intestazione
+    //"Partenze" o "Arrivi": l'ultimo dei due incontrato determina la lista di destinazione
+    QList<StazioneVT::DatiTreno>* lista = nullptr;
+    for (QDomNode nodo = body.firstChild(); !nodo.isNull(); nodo = nodo.nextSibling())
     {
-        if (nodi.at(idx).isComment())
+        const QDomElement elemento = nodo.toElement();
+        if (!elemento.isNull() && elemento.attribute("class") == "bloccorisultato")
         {
-            if (nodi.at(idx).toComment().data().contains("partenze", Qt::CaseInsensitive))
-            {
-                inizioPartenze = idx+1;
-                //individua il commento successivo che identifica la fine del blocco di arrivi o partenze
-                for (int j = idx +1; j < nodi.length(); j++)
-                {
-                    if (nodi.at(j).isComment())
-                    {
-
-                        finePartenze = j-1;
-                        idx = j;
-                        break;
-                    }
-                }
-            }
-
-            if (nodi.at(idx).toComment().data().contains("arrivi", Qt::CaseInsensitive))
-            {
-                inizioArrivi = idx+1;
-                //individua il commento successivo che identifica la fine del blocco di arrivi o partenze
-                for (int j = idx +1; j < nodi.length(); j++)
-                {
-                    if (nodi.at(j).isComment())
-                    {
-                        fineArrivi = j-1;
-                        idx = j;
-                        break;
-                    }
-                }
-            }
+            StazioneVT::DatiTreno treno;
+            if (lista && analizzaBloccoTreno(elemento, treno))
+                lista->append(treno);
+            continue;
         }
-    }
 
-    //itera lungo la lista dei nodi, partendo dal primo elemento che rappresenta un treno in partenza
-    //e finendo con l'ultimo elemento (ripete la procedura anche per gli arrivi)
-    m_partenze = analizzaTreni(nodi, inizioPartenze, finePartenze, true);
-    m_arrivi = analizzaTreni(nodi, inizioArrivi, fineArrivi, false);
+        bool partenze, arrivi;
+        if (nodo.isComment())
+        {
+            const QString commento = nodo.toComment().data();
+            partenze = commento.contains("partenze", Qt::CaseInsensitive);
+            arrivi = commento.contains("arrivi", Qt::CaseInsensitive);
+        }
+        else
+        {
+            const QString intestazione = elemento.text().simplified();
+            partenze = intestazione.compare("Partenze", Qt::CaseInsensitive) == 0;
+            arrivi = intestazione.compare("Arrivi", Qt::CaseInsensitive) == 0;
+        }
+
+        if (partenze)
+            lista = &m_partenze;
+        else if (arrivi)
+            lista = &m_arrivi;
+    }
 
     return true;
 }

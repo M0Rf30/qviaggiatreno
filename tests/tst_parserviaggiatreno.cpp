@@ -110,9 +110,9 @@ private Q_SLOTS:
         parser.impostaRispostaVT(
             "<html><head><title>Stazione</title></head><body><h1>Stazione di Torino Porta Susa</h1>"
             "<!-- partenze -->"
-            "<div><h2>EC FR 9287</h2><div><strong>MILANO CENTRALE</strong> alle <strong>21:22</strong>"
-            " Previsto: 2 Binario Reale: 2 in orario</div>"
-            "<a href=\"dettaglio?numero=9287&amp;codLocOrig=S00201\">dettagli</a></div>"
+            "<div class=\"bloccorisultato\"><h2>EC FR 9287</h2><div class=\"bloccotreno\">Per <strong>MILANO CENTRALE</strong>"
+            "<br/>Delle ore <strong>21:22</strong><br/>Binario Previsto: 2 Binario Reale: <strong>2</strong> in orario</div>"
+            "<a href=\"scheda?numeroTreno=9287&amp;codLocOrig=S00201\">Vedi scheda</a></div>"
             "<!-- arrivi --></body></html>");
         QVERIFY2(parser.analizza(), qPrintable(parser.errore()));
         QCOMPARE(parser.partenze().size(), 1);
