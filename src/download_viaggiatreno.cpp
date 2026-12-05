@@ -358,6 +358,14 @@ void DownloadViaggiaTreno::downloadEffettuato()
         const bool riepilogo = item->tipoScheda() == RiepilogoTreno || item->tipoScheda() == RiepilogoTrenoConOrigine;
         if (reply->error() != QNetworkReply::NoError)
         {
+            //la richiesta con la stazione di origine può fallire anche quando la ricerca per numero funziona:
+            //in tal caso si riprova con quest'ultima, una sola volta
+            if (item->tipoScheda() == RiepilogoTrenoConOrigine && item->dato("RicercaPerNumero").isEmpty())
+            {
+                item->impostaDato("RicercaPerNumero", "1");
+                richiestaHTTPRiepilogoTreno(item);
+                return;
+            }
             richiestaHTTPItalo(item);
             return;
         }
