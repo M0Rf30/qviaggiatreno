@@ -111,14 +111,15 @@ QList<StazioneVT::DatiTreno> analizzaTreni(const QDomNodeList &nodi, int inizio,
         //categoria e numero treno sono memorizzati in un elemento "h2", recuperiamolo
         QDomElement elementoh2 = elemento.firstChildElement("h2");
 
-        //recupera dall'elemento h2 il testo, e lo separa in due stringhe... la prima conterrà la categoria
-        //...la seconda il numero
+        //recupera dall'elemento h2 il testo, e lo separa in parole: l'ultima è il numero, le precedenti la categoria
+        //(es. "EC FR 9287" ha categoria "EC FR")
         //il testo può avere spazi iniziali (es. "<h2> FR 9727</h2>"), che sposterebbero i campi
         QStringList catNumeroTreno = elementoh2.text().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+        const int parole = catNumeroTreno.size();
 
         //copia le rispettive stringhe nella variabile che memorizza i dati del treno
-        treno.impostaCategoria(catNumeroTreno.value(0));
-        treno.impostaNumero(catNumeroTreno.value(1));
+        treno.impostaCategoria(catNumeroTreno.mid(0, qMax(parole - 1, 1)).join(QLatin1Char(' ')));
+        treno.impostaNumero(parole > 1 ? catNumeroTreno.last() : QString());
 
         //ricava dai due elementi "<strong>" nome della stazione di origine/destinazione
         //e l'orario teorico di arrivo/partenza

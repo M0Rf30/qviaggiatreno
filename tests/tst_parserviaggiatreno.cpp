@@ -101,6 +101,23 @@ private Q_SLOTS:
         QCOMPARE(modello.categorie(), (QStringList{"IC", "REG"}));
     }
 
+    void stazioneCategoriaComposta()
+    {
+        // ViaggiaTreno può indicare il treno come "EC FR 9287": la categoria è "EC FR", il numero "9287"
+        ParserStazioneViaggiaTreno parser(nullptr);
+        parser.impostaRispostaVT(
+            "<html><head><title>Stazione</title></head><body><h1>Stazione di Torino Porta Susa</h1>"
+            "<!-- partenze -->"
+            "<div><h2>EC FR 9287</h2><div><strong>MILANO CENTRALE</strong> alle <strong>21:22</strong>"
+            " Previsto: 2 Binario Reale: 2 in orario</div>"
+            "<a href=\"dettaglio?numero=9287&amp;codLocOrig=S00201\">dettagli</a></div>"
+            "<!-- arrivi --></body></html>");
+        QVERIFY2(parser.analizza(), qPrintable(parser.errore()));
+        QCOMPARE(parser.partenze().size(), 1);
+        QCOMPARE(parser.partenze().first().categoria(), QString("EC FR"));
+        QCOMPARE(parser.partenze().first().numero(), QString("9287"));
+    }
+
     void stazioneNonTrovata()
     {
         ParserStazioneViaggiaTreno parser(nullptr);
