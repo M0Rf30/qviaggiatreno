@@ -220,6 +220,16 @@ void SchedaTreno::downloadItaloFinito(const QString& numero, const QByteArray& r
         return;
     }
 
+    //Italo non ha il treno: stessa visualizzazione di quando lo ha ViaggiaTreno
+    if (parser.trenoNonPrevisto())
+    {
+        m_widget->impostaStato(TrenoVT::TrenoNonPrevisto);
+        m_ultimoAgg = QDateTime::currentDateTime();
+        m_widget->impostaAggiornamento(QLocale().toString(m_ultimoAgg, QLocale::ShortFormat));
+        cambiaStato(statoMonitoraggioAttivo);
+        return;
+    }
+
     parser.aggiornaTreno(m_orarioTreno);
     m_widget->aggiornaTreno(m_orarioTreno);
     m_ultimoAgg = QDateTime::currentDateTime();
