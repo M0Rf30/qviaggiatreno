@@ -2,11 +2,11 @@
 
 QViaggiaTreno è un front-end grafico a ViaggiaTreno, il servizio web di Trenitalia con informazioni in tempo reale sulla circolazione dei treni passeggeri.
 
-È scritto utilizzando le librerie Qt 6 (>= 6.5)  e può essere eseguito sotto Linux, Windows e Mac
+È scritto utilizzando le librerie Qt 6 (>= 6.4)  e può essere eseguito sotto Linux, Windows e Mac
 
 ## Compilazione
 
-Dipendenze: CMake, un compilatore C++17, Qt 6 (>= 6.5) con i moduli Core, Gui, Widgets, Network, Xml e Test, e libxml2.
+Dipendenze: CMake, un compilatore C++17, Qt 6 (>= 6.4) con i moduli Core, Gui, Widgets, Network, Xml e Test, e libxml2.
 
 * Debian/Ubuntu: `sudo apt install cmake g++ qt6-base-dev qt6-base-dev-tools libxml2-dev`
 * Arch: `sudo pacman -S cmake gcc qt6-base libxml2`
