@@ -45,7 +45,7 @@
 void QViaggiaTreno::about()
 {
     QMessageBox::about(this, QString::fromUtf8("Informazioni su QViaggiaTreno"),
-      QString::fromUtf8("QViaggiaTreno versione %1\n\n(C) 2008-2012 fra74\n\n%2").arg(QCoreApplication::applicationVersion())
+      QString::fromUtf8("QViaggiaTreno versione %1\n\n(C) 2008-2012 fra74\n(C) 2018-2026 Gianluca Boiano\n(C) 2026 Gianfranco Costamagna\n\n%2").arg(QCoreApplication::applicationVersion())
       .arg(QString::fromUtf8("QViaggiaTreno è un'interfaccia a ViaggiaTreno, il servizio web di Trenitalia per monitorare la marcia dei treni passeggeri\n\n"
                              "Questo programma è distribuito secondo i termini della licenza GNU GPL v.2"
                              "\n\nQViaggiaTreno utilizza il widget 'QLedIndicator' scritto da 'Tn'")));
