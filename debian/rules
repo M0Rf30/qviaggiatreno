@@ -2,6 +2,5 @@
 
 # Il test suite QtTest richiede una piattaforma grafica fittizia
 export QT_QPA_PLATFORM=offscreen
-
 %:
 	dh $@ --buildsystem=cmake

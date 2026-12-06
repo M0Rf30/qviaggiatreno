@@ -1,5 +1,6 @@
-qviaggiatreno (2026.12-1) UNRELEASED; urgency=medium
+qviaggiatreno (2026.12-1) unstable; urgency=medium
 
+  [ Gianluca Boiano ]
   * Port to Qt 6 and CMake; drop QtWebKit and qmake.
   * Build-depend on qt6-base-dev and debhelper-compat (= 13).
   * Drop debian/compat, debian/menu, debian/dirs and debian/*.install:
@@ -7,7 +8,111 @@ qviaggiatreno (2026.12-1) UNRELEASED; urgency=medium
   * Run the automatic tests at build time (QT_QPA_PLATFORM=offscreen).
   * Bump Standards-Version to 4.7.0, update Homepage.
 
- -- Gianluca Boiano <morf3089@gmail.com>  Wed, 07 Oct 2026 12:00:00 +0200
+  [ Gianfranco Costamagna ]
+  * New upstream release.
+  * Bump Standards-Version to 4.7.4
+  * Add watch file for new location
+  * Switch to new maintained fork
+  * Include upstream packaging changes
+  * Drop all patches, now all included upstream
+  * Switch to json api parsing, drop html fragile parsing
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Sun, 06 Dec 2026 08:51:41 +0100
+
+qviaggiatreno (2013.7.3-19) unstable; urgency=medium
+
+  * Fix bug on double slot opening, related to two trains same number
+    (trenord/trenitalia), not being added both
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Fri, 04 Dec 2026 10:11:56 +0100
+
+qviaggiatreno (2013.7.3-18) unstable; urgency=medium
+
+  * Avoid double slot opening
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Thu, 03 Dec 2026 22:39:22 +0100
+
+qviaggiatreno (2013.7.3-17) unstable; urgency=medium
+
+  * Fix some parsing of EC FR trains
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Mon, 09 Nov 2026 06:50:02 +0100
+
+qviaggiatreno (2013.7.3-16) unstable; urgency=medium
+
+  * Add parsing for italo trains
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Mon, 02 Nov 2026 08:12:11 +0100
+
+qviaggiatreno (2013.7.3-15) unstable; urgency=medium
+
+  * AI driven upload, some of the patches were written, and reviewed
+    with some AI help
+  * Port the application and package build to Qt 6.
+  * Remember last used train
+  * Move config from .config/fra74 to .config/qviaggiagtreno
+  * Bump std-version to 4.7.4, no changes needed
+  * Drop R^3: no, default now
+  * Parse ViaggiaTreno pages with the libxml2 HTML parser instead of
+    string replacements, and read train/station data by label instead
+    of DOM node position (also shows the destination stop in details).
+  * Pass the departure date when the user picks one of several runs of
+    the same train (e.g. night trains like IC 794), otherwise
+    ViaggiaTreno keeps asking for the choice.
+  * Add a -d/--debug command line switch that dumps every HTTP request
+    and the raw response to stderr.
+  * Report HTTP errors from ViaggiaTreno instead of parsing the error page,
+    and when a station name search fails (e.g. REGGIO DI CALABRIA CENTRALE
+    gives HTTP 500) retry with fewer words to get the station choice list.
+  * Fix a crash at startup when restoring two station tabs with the same
+    (e.g. empty) name, and never replace a station name with the empty
+    title ViaggiaTreno returns for some pages.
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Tue, 20 Oct 2026 08:55:00 +0200
+
+qviaggiatreno (2013.7.3-14) unstable; urgency=medium
+
+  * Fix build by dropping old webkit code to
+    analyze direttrici for Trenord.
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Tue, 04 Feb 2025 22:42:37 +0100
+
+qviaggiatreno (2013.7.3-13) unstable; urgency=medium
+
+  * Bump std-version to 4.7.0
+  * Drop QtWebKit (Closes: #1093726)
+  * Add R^3: no
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Tue, 04 Feb 2025 14:43:20 +0100
+
+qviaggiatreno (2013.7.3-12) unstable; urgency=medium
+
+  * Minor cosmetic fixes
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Wed, 11 Oct 2023 12:28:58 +0200
+
+qviaggiatreno (2013.7.3-11) unstable; urgency=medium
+
+  * Bump std-version to 4.6.2
+  * Fixup another html change on VT website
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Wed, 11 Oct 2023 08:49:39 +0200
+
+qviaggiatreno (2013.7.3-10) unstable; urgency=medium
+
+  * Add patch to fix new VT api endopoints and some other parsing errors.
+  * Bump std-version to 4.6.0
+  * Bump compat level to 13
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Mon, 11 Apr 2022 14:39:28 +0200
+
+qviaggiatreno (2013.7.3-9) unstable; urgency=medium
+
+  * Bump std-version to 3.9.8
+  * Fix copyright issue.
+  * Bump compat level to 10
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Mon, 30 Jan 2017 17:37:38 +0100
 
 qviaggiatreno (2013.7.3-8) unstable; urgency=medium
 
