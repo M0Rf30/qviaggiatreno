@@ -67,9 +67,15 @@ QNetworkReply *NetworkAccessManagerDebug::createRequest(Operation op, const QNet
     const QList<QByteArray> nomi = request.rawHeaderList();
     for (const QByteArray &nome : nomi)
         testo += nome + ": " + request.rawHeader(nome) + "\n";
-    //peek non consuma i dati, che restano disponibili per l'invio
+    //peek non consuma i dati, che restano disponibili per l'invio; un dispositivo sequenziale
+    //non ha una dimensione affidabile e non si può ispezionare senza consumarlo
     if (outgoingData)
-        testo += "\n" + outgoingData->peek(outgoingData->size()) + "\n";
+    {
+        if (outgoingData->isSequential())
+            testo += "\n(corpo non registrato: dispositivo sequenziale, dimensione ignota)\n";
+        else
+            testo += "\n" + outgoingData->peek(outgoingData->size()) + "\n";
+    }
     scrivi(testo);
 
     QNetworkReply *reply = QNetworkAccessManager::createRequest(op, request, outgoingData);

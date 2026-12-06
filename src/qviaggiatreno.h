@@ -78,7 +78,8 @@ public Q_SLOTS:
     void about();
     void visualizzaLicenza();
     void nuovaStazione();
-    SchedaStazione* nuovaStazione(const QString& stazione, bool nomeEsatto = false, int intervallo = 0, bool nonAvviare = false);
+    SchedaStazione* nuovaStazione(const QString& stazione, bool nomeEsatto = false, int intervallo = 0, bool nonAvviare = false,
+                                const QString& codice = QString());
     SchedaListaTreni* nuovaListaTreni();
     void nuovoTreno();
     SchedaTreno* nuovoTreno(const QString& numeroTreno, int intervallo = 0);
@@ -115,6 +116,7 @@ public Q_SLOTS:
     void statoViaggiaTrenoCambiato(bool);
 
 private:
+    SchedaTreno* creaSchedaTreno(const QString& numeroTreno, const QString& codiceOrigine, int intervallo);
     void creaWidgetCentrale();
     void creaAzioni();
     void creaMenu();

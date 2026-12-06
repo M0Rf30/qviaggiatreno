@@ -24,7 +24,6 @@
 #include "parser_json_viaggiatreno.h"
 #include "qviaggiatreno.h"
 #include "schedatreno.h"
-#include "utils.h"
 #include "xml_compat.h"
 
 #include <QDebug>
@@ -504,7 +503,10 @@ void SchedaListaTreni::prossimoTreno()
         return;
 
     m_trenoAttuale = m_codatreni.dequeue();
-    emit downloadTreno(idScheda(), m_trenoAttuale, m_listatreni[m_trenoAttuale]->codiceOrigine());
+    //la corsa scelta dalla lista non resta fissata oltre il giorno di partenza (la lista salva il solo codice)
+    ListaVT::DatiTreno* treno = m_listatreni[m_trenoAttuale];
+    treno->impostaCodiceOrigine(codiceCorsaAggiornato(treno->codiceOrigine(), false));
+    emit downloadTreno(idScheda(), m_trenoAttuale, treno->codiceOrigine());
 }
 
 void SchedaListaTreni::salvaScheda(QSettings& settings)

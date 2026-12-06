@@ -1,9 +1,11 @@
 #include "parser_stazione_italo.h"
+#include "parser_json_viaggiatreno.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QTime>
+#include <QTimeZone>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -82,7 +84,7 @@ QString ParserStazioneItalo::codiceStazione(const QJsonArray& stazioni, const QS
     return codice;
 }
 
-bool ParserStazioneItalo::analizza(const QByteArray& risposta, QString& errore)
+bool ParserStazioneItalo::analizza(const QByteArray& risposta, QString& errore, const QDateTime& adesso)
 {
     QJsonObject oggetto;
     if (!leggiOggetto(risposta, oggetto, errore))
@@ -105,7 +107,18 @@ bool ParserStazioneItalo::analizza(const QByteArray& risposta, QString& errore)
         errore = QStringLiteral("Tabellone stazione Italo incompleto");
         return false;
     }
-    auto leggiTreni = [](const QJsonArray& elementi, QList<StazioneVT::DatiTreno>& treni)
+    //istante di un orario HH:mm: il giorno è quello più vicino ad adesso (ora italiana), per gestire la mezzanotte
+    const QDateTime adessoRoma = adesso.toTimeZone(fusoRoma().isValid() ? fusoRoma() : QTimeZone::systemTimeZone());
+    auto istante = [&adessoRoma](const QString& testo)
+    {
+        QDateTime dt(adessoRoma.date(), QTime::fromString(testo, "HH:mm"), adessoRoma.timeZone());
+        if (dt < adessoRoma.addSecs(-12 * 3600))
+            dt = dt.addDays(1);
+        else if (dt > adessoRoma.addSecs(12 * 3600))
+            dt = dt.addDays(-1);
+        return dt.toMSecsSinceEpoch();
+    };
+    auto leggiTreni = [&istante](const QJsonArray& elementi, QList<StazioneVT::DatiTreno>& treni)
     {
         for (const QJsonValue& valore : elementi)
         {
@@ -129,6 +142,7 @@ bool ParserStazioneItalo::analizza(const QByteArray& risposta, QString& errore)
             treno.impostaCodiceOrigine("Italo");
             treno.impostaStazione(oggetto.value("DescrizioneLocalita").toString());
             treno.impostaOrario(oggetto.value("OraPassaggio").toString());
+            treno.impostaOrarioMillis(istante(oggetto.value("OraPassaggio").toString()));
             treno.impostaBinarioReale(binario.toString());
             treno.impostaRitardo(QString::number(static_cast<int>(minuti)));
             treni.append(treno);
@@ -151,6 +165,19 @@ bool ParserStazioneItalo::analizza(const QByteArray& risposta, QString& errore)
 QList<StazioneVT::DatiTreno> ParserStazioneItalo::unisci(const QList<StazioneVT::DatiTreno>& viaggiatreno,
                                                        const QList<StazioneVT::DatiTreno>& italo)
 {
+    //minuti dall'inizio del giorno, usati solo se manca l'istante reale
+    auto minuti = [](const StazioneVT::DatiTreno& treno)
+    {
+        const QTime ora = QTime::fromString(treno.orario().trimmed(), "H:mm");
+        return ora.isValid() ? ora.msecsSinceStartOfDay() : std::numeric_limits<int>::max();
+    };
+    auto prima = [&minuti](const StazioneVT::DatiTreno& a, const StazioneVT::DatiTreno& b)
+    {
+        if (a.orarioMillis() != 0 && b.orarioMillis() != 0)
+            return a.orarioMillis() < b.orarioMillis();
+        return minuti(a) < minuti(b);
+    };
+
     QList<StazioneVT::DatiTreno> risultato = viaggiatreno;
     for (const StazioneVT::DatiTreno& treno : italo)
     {
@@ -160,18 +187,11 @@ QList<StazioneVT::DatiTreno> ParserStazioneItalo::unisci(const QList<StazioneVT:
                     && (risultato.at(i - 1).categoria().compare("Italo", Qt::CaseInsensitive) == 0
                         || risultato.at(i - 1).categoria().compare("NTV", Qt::CaseInsensitive) == 0))
                 risultato.removeAt(i - 1);
-        risultato.append(treno);
+        //il treno Italo va prima del primo treno che parte dopo di lui; l'ordine degli altri non cambia
+        qsizetype posizione = 0;
+        while (posizione < risultato.size() && !prima(treno, risultato.at(posizione)))
+            ++posizione;
+        risultato.insert(posizione, treno);
     }
-    auto orario = [](const StazioneVT::DatiTreno& treno)
-    {
-        const QString testo = treno.orario().trimmed();
-        const QTime ora = QTime::fromString(testo, "H:mm");
-        return ora.isValid() ? ora.msecsSinceStartOfDay() : std::numeric_limits<int>::max();
-    };
-    std::stable_sort(risultato.begin(), risultato.end(), [&orario](const StazioneVT::DatiTreno& a,
-                                                                 const StazioneVT::DatiTreno& b)
-    {
-        return orario(a) < orario(b);
-    });
     return risultato;
 }

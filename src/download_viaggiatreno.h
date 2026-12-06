@@ -72,6 +72,7 @@ public slots:
 
 
 private:
+	void accoda(DownloadViaggiaTrenoItem *item);
 	void inviaGetJson(DownloadViaggiaTrenoItem *item, const QString& percorso,
 					  std::function<void(QNetworkReply*)> gestore);
 	void richiestaHTTPStazioneConNome(DownloadViaggiaTrenoItem *item);
@@ -85,6 +86,7 @@ private:
 	//elenco stazioni di Italo in viaggio, scaricato una volta sola e poi riusato
 	QJsonArray m_stazioniItalo;
 	bool m_caricamentoStazioniItalo = false;
+	bool m_stazioniItaloCaricate = false;
 	struct RichiestaStazioneItalo
 	{
 		quint32 idScheda;

@@ -21,7 +21,6 @@
 #include "schedastazione.h"
 #include "qviaggiatreno.h"
 #include "download_viaggiatreno.h"
-#include "utils.h"
 #include "parser_stazione_italo.h"
 #include "parser_json_viaggiatreno.h"
 
@@ -132,6 +131,7 @@ void SchedaStazione::aggiorna()
 //risultati della ricerca per nome: una sola stazione (o il nome esatto) apre il tabellone, altrimenti si sceglie
 void SchedaStazione::downloadStazioniTrovate(const QList<StazioneTrovata>& stazioni)
 {
+    m_nomeRicerca.clear();
     m_codiciStazioni.clear();
     for (const StazioneTrovata& stazione : stazioni)
         m_codiciStazioni.insert(stazione.nome, stazione.codice);
@@ -293,12 +293,26 @@ void SchedaStazione::aggiornaTabelloni()
     emit messaggioStatus(QString::fromUtf8("Aggiornati dati stazione di %1").arg(titolo(true)));
 }
 
-//ViaggiaTreno risponde con un errore (HTTP 500) per alcuni nomi completi, ad esempio
+//ViaggiaTreno risponde con un errore del server (HTTP 5xx) per alcuni nomi completi, ad esempio
 //"REGGIO DI CALABRIA CENTRALE", perché nella ricerca usa nomi abbreviati ("REGGIO CAL CLE"):
-//in tal caso si riprova togliendo l'ultima parola, ottenendo la lista di stazioni fra cui scegliere
+//in tal caso si riprova togliendo l'ultima parola, ottenendo la lista di stazioni fra cui scegliere.
+//Il downloader passa solo QNetworkReply::errorString(), che per gli errori HTTP contiene il motivo
+//restituito dal server: gli altri errori (rete assente, timeout, 4xx) non giustificano un nome più corto
+static bool erroreServer(const QString& errore)
+{
+    static const char* const motivi[] = {"Internal Server Error", "Bad Gateway", "Service Unavailable",
+                                         "Gateway Timeout", "Not Implemented", "HTTP Version Not Supported"};
+    for (const char* motivo : motivi)
+    {
+        if (errore.contains(QLatin1String(motivo), Qt::CaseInsensitive))
+            return true;
+    }
+    return false;
+}
+
 void SchedaStazione::downloadFallito(const QString& errore)
 {
-    if (m_codice.isEmpty())
+    if (m_codice.isEmpty() && erroreServer(errore))
     {
         const QString nome = m_nomeRicerca.isEmpty() ? nomeStazione() : m_nomeRicerca;
         const QString nomeRidotto = nome.section(' ', 0, -2, QString::SectionSkipEmpty);

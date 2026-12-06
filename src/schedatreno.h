@@ -56,7 +56,8 @@ public slots:
 
 private:
     QString m_numero, m_codiceStazioneOrigine;
-    int m_idTabelle, m_idNumeroSbagliato, m_idNumeroAmbiguo;
+    int m_idTabelle, m_idNumeroAmbiguo;
+    bool m_corsaConclusa = false;
     WidgetDatiTreno* m_widget;
     TrenoVT::DatiTreno m_orarioTreno;
 

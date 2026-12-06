@@ -36,6 +36,11 @@ class QViaggiaTreno;
 struct AndamentoTreno;
 
 //Questa è la classe base da cui derivano tutte le classi per le schede di monitoraggio
+//una corsa scelta dalla lista ("CODICE;MILLIS") resta fissata in sessione, ma non oltre il giorno di partenza
+//(fuso Europe/Rome): se la data è passata e la corsa è conclusa (o è partita da più di un giorno) restituisce
+//il solo codice di origine, così la corsa si risolve di nuovo per numero. Altrimenti restituisce il codice invariato
+QString codiceCorsaAggiornato(const QString& codiceOrigine, bool conclusa);
+
 class SchedaQViaggiaTreno : public QStackedWidget
 {
 Q_OBJECT

@@ -24,14 +24,13 @@
 #include "download_viaggiatreno.h"
 #include "parser_italo.h"
 
-#include "utils.h"
 
 SchedaTreno::SchedaTreno(QViaggiaTreno *parent, const QString &numero, const unsigned int intervalloStandard) :
         SchedaQViaggiaTreno(parent, tsTreno, intervalloStandard)
 {
     m_numero = numero;
     m_codiceStazioneOrigine = QString();
-    m_idTabelle = m_idNumeroSbagliato = m_idNumeroAmbiguo = -1;
+    m_idTabelle = m_idNumeroAmbiguo = -1;
 
     //crea il widget con le tabelle
     m_widget = new WidgetDatiTreno(this);
@@ -80,6 +79,14 @@ void SchedaTreno::aggiorna()
         m_idNumeroAmbiguo = -1;
     }
 
+    //la corsa scelta dalla lista resta fissata per la sessione, ma non oltre il giorno di partenza
+    const QString codiceAttuale = codiceCorsaAggiornato(m_codiceStazioneOrigine, m_corsaConclusa);
+    if (codiceAttuale != m_codiceStazioneOrigine)
+    {
+        m_codiceStazioneOrigine = codiceAttuale;
+        m_corsaConclusa = false;
+    }
+
     //il codice di origine, se presente, è "CODICE" oppure "CODICE;MILLIS" dopo la scelta da una lista
     emit downloadTreno(idScheda(), numero(), codiceOrigine());
 }
@@ -93,6 +100,17 @@ void SchedaTreno::downloadTrenoFinito(const QString& numero, const AndamentoTren
     m_widget->inizializza();
     m_orarioTreno.inizializza();
     impostaDatiTreno(andamento, m_orarioTreno);
+    m_corsaConclusa = andamento.arrivato || andamento.cancellato;
+
+    //una corsa risolta per solo numero (o con il solo codice di origine) viene fissata come "CODICE;MILLIS":
+    //così si riconoscono le schede duplicate della stessa corsa, e aggiorna() la libera al cambio di giorno
+    const QString corsa = andamento.codiceCorsa();
+    if (!m_codiceStazioneOrigine.contains(QLatin1Char(';')) && corsa.contains(QLatin1Char(';'))
+        && (m_codiceStazioneOrigine.isEmpty() || m_codiceStazioneOrigine == andamento.codiceOrigine))
+    {
+        m_codiceStazioneOrigine = corsa;
+        emit codiceOrigineCambiato(this);
+    }
 
     m_ultimoAgg = QDateTime::currentDateTime();
     m_widget->aggiornaTreno(m_orarioTreno);
@@ -181,7 +199,8 @@ void SchedaTreno::salvaScheda(QSettings& settings)
     settings.setValue("tipo scheda", "treno");
     settings.setValue("numero treno", numero());
     settings.setValue("intervallo", intervallo());
-    //la data di partenza non viene salvata perché non sarebbe più valida alla prossima apertura
+    //la data di partenza (parte fissata della corsa solo in sessione, vedi aggiorna) non viene salvata
+    //perché alla prossima apertura non sarebbe più valida: si salva il solo codice e la corsa si risolve per numero
     settings.setValue("codice stazione origine", codiceOrigine().section(";", 0, 0));
 }
 
@@ -189,6 +208,7 @@ void SchedaTreno::salvaScheda(QSettings& settings)
 void SchedaTreno::cambiaCodiceOrigine(const QString& nuovoCodice)
 {
     m_codiceStazioneOrigine = nuovoCodice;
+    m_corsaConclusa = false;
     emit codiceOrigineCambiato(this);
     aggiorna();
     avvia();

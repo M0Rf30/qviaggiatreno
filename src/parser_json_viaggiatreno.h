@@ -2,6 +2,8 @@
 #define PARSER_JSON_VIAGGIATRENO_H
 
 #include <QByteArray>
+#include <QDateTime>
+#include <QTimeZone>
 #include <QList>
 #include <QString>
 
@@ -43,6 +45,9 @@ struct AndamentoTreno
     QString categoria;
     QString origine;
     QString destinazione;
+    //codice della stazione di origine (idOrigine) e partenza della corsa in ms (dataPartenzaTreno), 0 se assente
+    QString codiceOrigine;
+    qint64 dataPartenzaMillis = 0;
     QString stazioneUltimoRilevamento;
     qint64 oraUltimoRilevamentoMillis = 0;
     int ritardo = 0;
@@ -50,6 +55,13 @@ struct AndamentoTreno
     bool nonPartito = false;
     bool cancellato = false;
     QList<FermataTreno> fermate;
+
+    //"CODICE;MILLIS" se la corsa è identificata per intero, altrimenti il solo codice (vuoto se ignoto)
+    QString codiceCorsa() const
+    {
+        return dataPartenzaMillis != 0 && !codiceOrigine.isEmpty()
+                ? codiceOrigine + QLatin1Char(';') + QString::number(dataPartenzaMillis) : codiceOrigine;
+    }
 };
 
 //una stazione trovata da autocompletaStazione
@@ -73,8 +85,18 @@ struct TrenoTabellone
     qint64 orarioMillis = 0;
     int ritardo = 0;
     bool cancellato = false;
+    bool parzialmenteSoppresso = false;
     bool effettuato = false;
 };
+
+//fuso orario di Roma, creato una sola volta; può essere non valido se manca il database dei fusi
+const QTimeZone& fusoRoma();
+
+//millisecondi dall'epoca nell'ora italiana (ora locale se il fuso di Roma non è disponibile)
+QDateTime dataOraItaliana(qint64 millis);
+
+//data del tabellone nel formato accettato dal servizio JSON, con l'offset reale di Roma (GMT+0100 / GMT+0200)
+QString dataTabellone(const QDateTime& istante);
 
 //accetta un oggetto o un array; un corpo vuoto o non valido dà una lista vuota
 QList<CorsaTreno> parseCercaNumeroTreno(const QByteArray& json);

@@ -1,21 +1,28 @@
 2026.10
 
-  * Ported to Qt 6 (>= 6.5); build now uses CMake
+  * Ported to Qt 6 (>= 6.4); build now uses CMake
   * Removed QtWebKit dependency
   * Added automatic tests
   * Signal/slot connections are now verified at compile time
   * Fixed empty license text
   * Fixed missing tab icons
   * Fixed station filters not working with Qt 6
+  * Ported to the ViaggiaTreno JSON API, replacing the scraping of HTML pages: station
+    search, station boards and train progress no longer depend on the page layout
+  * Trains with an ambiguous number: the run is chosen from a list (double click);
+    the departure date is kept while the tab is open and dropped on the next day
+  * Italo trains: trains unknown to ViaggiaTreno are looked up on the Italo service,
+    which is also merged into the station boards
+  * Fixed duplicate train tabs: the same run opened from a station board, from the
+    list of runs or from a restored session now reuses the existing tab
+  * Session restore: station filters are restored also for stations restored by code,
+    and the selected tab no longer shifts when a tab is skipped
+  * Station search retries with a shorter name only on server errors (HTTP 5xx)
+  * Removed the "Avvisi Trenord" tab: the Trenord service is no longer supported
+  * Added the -d/--debug switch to log every HTTP request and raw response on stderr
+  * Settings organization renamed from "fra74" to "qviaggiatreno"; existing settings
+    are migrated automatically at startup
   * ViaggiaTreno status check no longer blocks the interface
-  * Fixed ViaggiaTreno URL: requests to mobile.viaggiatreno.it are redirected and
-    lost their form data, so station and train searches always failed
-  * Fixed parsing of ViaggiaTreno pages: scripts now injected in the page header
-    made every page unreadable
-  * Fixed train category/number swapped in station boards
-  * Completed the "Avvisi Trenord" tab using the current trenord.it service: shows the
-    status of every Trenord line and the notices of the lines with disruptions, ordered by
-    severity, with the full text of the selected notice; the tab is restored at startup
 
 2013.7
 

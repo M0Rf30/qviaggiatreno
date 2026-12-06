@@ -41,12 +41,8 @@ namespace {
 const QString s_urlJsonVT = QStringLiteral("http://www.viaggiatreno.it/infomobilita/resteasy/viaggiatreno/");
 const QByteArray s_userAgentJsonVT = QByteArrayLiteral("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
                                                        "(KHTML, like Gecko) Chrome/120.0 Safari/537.36 QViaggiaTreno");
-//data del tabellone nel formato accettato dal servizio JSON (come nell'app Android): fuso di Roma e nomi in inglese
-QString dataTabellone()
-{
-    const QDateTime ora = QDateTime::currentDateTime().toTimeZone(QTimeZone(QByteArrayLiteral("Europe/Rome")));
-    return QLocale::c().toString(ora, QStringLiteral("ddd MMM dd yyyy HH:mm:ss 'GMT+0100 (Ora standard dell’Europa centrale)'"));
-}
+//valore di CodiceCorsa che marca le righe del tabellone provenienti da Italo (vedi ParserStazioneItalo)
+const QString s_origineItalo = QStringLiteral("Italo");
 
 //codifica un segmento di percorso per il servizio JSON (come addPathSegment dell'app Android)
 QString segmentoPercorso(const QString& segmento)
@@ -73,12 +69,19 @@ DownloadViaggiaTreno::DownloadViaggiaTreno(QViaggiaTreno* qvt, QNetworkAccessMan
 //in futuro in questo slot si verificherà anche se la scheda è già nella cache
 void DownloadViaggiaTreno::download()
 {
-    // se non ci sono richieste in coda esce immediatamente
-    if (m_codaDownload.isEmpty())
+    //scarta le richieste di schede che nel frattempo sono state chiuse
+    DownloadViaggiaTrenoItem *item = nullptr;
+    while (!m_codaDownload.isEmpty() && !item)
+    {
+        DownloadViaggiaTrenoItem *candidato = m_codaDownload.dequeue();
+        if (m_qvt->scheda(candidato->idScheda()))
+            item = candidato;
+        else
+            delete candidato;
+    }
+    // se non ci sono richieste valide in coda esce immediatamente
+    if (!item)
         return;
-
-    //altrimenti prende il primo elemento in coda
-    DownloadViaggiaTrenoItem * item = m_codaDownload.dequeue();
 
     //individua il tipo di scheda richiesta a viaggiaTreno e richiama la funzione privata giusta
     //per generare la richiesta HTTP
@@ -90,6 +93,22 @@ void DownloadViaggiaTreno::download()
         }
 }
 
+//mette in coda un download; una richiesta precedente dello stesso tipo della stessa scheda è superata dalla nuova
+//e viene scartata, così la coda non si accumula mentre ViaggiaTreno non risponde
+void DownloadViaggiaTreno::accoda(DownloadViaggiaTrenoItem *item)
+{
+    for (qsizetype i = m_codaDownload.size(); i > 0; --i)
+    {
+        DownloadViaggiaTrenoItem *vecchio = m_codaDownload.at(i - 1);
+        if (vecchio->idScheda() == item->idScheda() && vecchio->tipoScheda() == item->tipoScheda())
+        {
+            m_codaDownload.removeAt(i - 1);
+            delete vecchio;
+        }
+    }
+    m_codaDownload.enqueue(item);
+}
+
 // slot richiamati dalle schede per mettere in coda un download
 //gli item in coda hanno come parent il downloader, così vengono liberati alla sua distruzione
 void DownloadViaggiaTreno::downloadStazione(quint32 idScheda, const QString &nomeStazione)
@@ -98,7 +117,7 @@ void DownloadViaggiaTreno::downloadStazione(quint32 idScheda, const QString &nom
     item->setParent(this);
     item->impostaDato("NomeStazione", nomeStazione);
 
-    m_codaDownload.enqueue(item);
+    accoda(item);
 }
 
 void DownloadViaggiaTreno::downloadStazioneCodice(quint32 idScheda, const QString &codiceStazione)
@@ -107,7 +126,7 @@ void DownloadViaggiaTreno::downloadStazioneCodice(quint32 idScheda, const QStrin
     item->setParent(this);
     item->impostaDato("CodiceStazione", codiceStazione);
 
-    m_codaDownload.enqueue(item);
+    accoda(item);
 }
 
 //accoda il download dell'andamento di un treno; codiceCorsa è vuoto, "CODICE" (origine) o "CODICE;MILLIS"
@@ -118,13 +137,13 @@ void DownloadViaggiaTreno::downloadTreno(quint32 idScheda, const QString &numero
     item->impostaDato("Numero", numero);
     item->impostaDato("CodiceCorsa", codiceCorsa);
 
-    m_codaDownload.enqueue(item);
+    accoda(item);
 }
 
 //richiede a Italo in viaggio l'elenco delle stazioni, necessario per trovare il codice della stazione richiesta
 void DownloadViaggiaTreno::downloadStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione)
 {
-    if (!m_stazioniItalo.isEmpty())
+    if (m_stazioniItaloCaricate)
     {
         richiestaHTTPStazioneItalo(idScheda, nomeStazione, generazione);
         return;
@@ -145,6 +164,8 @@ void DownloadViaggiaTreno::downloadStazioneItalo(quint32 idScheda, const QString
         else
             ParserStazioneItalo::leggiStazioni(reply->readAll(), m_stazioniItalo, errore);
         m_caricamentoStazioniItalo = false;
+        //anche un elenco vuoto dopo il filtro è una risposta valida: si riscarica solo dopo un errore
+        m_stazioniItaloCaricate = errore.isEmpty();
         const QList<RichiestaStazioneItalo> richieste = m_richiesteStazioniItalo;
         m_richiesteStazioniItalo.clear();
         for (const RichiestaStazioneItalo& richiesta : richieste)
@@ -228,7 +249,7 @@ void DownloadViaggiaTreno::richiestaHTTPStazioneConNome(DownloadViaggiaTrenoItem
 void DownloadViaggiaTreno::richiestaHTTPStazioneConCodice(DownloadViaggiaTrenoItem *item)
 {
     const QString codice = item->dato("CodiceStazione");
-    const QString data = segmentoPercorso(dataTabellone());
+    const QString data = segmentoPercorso(dataTabellone(QDateTime::currentDateTime()));
     inviaGetJson(item, QStringLiteral("partenze/") + segmentoPercorso(codice) + QLatin1Char('/') + data,
                  [this, item, codice, data](QNetworkReply *reply)
     {
@@ -244,9 +265,9 @@ void DownloadViaggiaTreno::richiestaHTTPStazioneConCodice(DownloadViaggiaTrenoIt
             delete item;
             return;
         }
-        item->impostaDato("Partenze", QString::fromUtf8(reply->readAll()));
+        const QByteArray corpoPartenze = reply->readAll();
         inviaGetJson(item, QStringLiteral("arrivi/") + segmentoPercorso(codice) + QLatin1Char('/') + data,
-                     [this, item](QNetworkReply *replyArrivi)
+                     [this, item, corpoPartenze](QNetworkReply *replyArrivi)
         {
             SchedaQViaggiaTreno *scheda = m_qvt->scheda(item->idScheda());
             if (scheda)
@@ -258,7 +279,7 @@ void DownloadViaggiaTreno::richiestaHTTPStazioneConCodice(DownloadViaggiaTrenoIt
                 else
                 {
                     const QList<StazioneVT::DatiTreno> partenze =
-                        righeTabellone(parseTabellone(item->dato("Partenze").toUtf8(), false), false);
+                        righeTabellone(parseTabellone(corpoPartenze, false), false);
                     const QList<StazioneVT::DatiTreno> arrivi =
                         righeTabellone(parseTabellone(replyArrivi->readAll(), true), true);
                     scheda->downloadTabelloni(arrivi, partenze);
@@ -292,6 +313,12 @@ void DownloadViaggiaTreno::richiestaHTTPTreno(DownloadViaggiaTrenoItem *item)
 {
     const QString numero = item->dato("Numero");
     const QString codiceCorsa = item->dato("CodiceCorsa");
+    //riga del tabellone di Italo: ViaggiaTreno non conosce il treno, si interroga subito Italo
+    if (codiceCorsa == s_origineItalo)
+    {
+        richiestaHTTPItalo(item);
+        return;
+    }
     //"CODICE;MILLIS": la corsa è già stata scelta dall'utente, si richiede direttamente l'andamento
     if (codiceCorsa.contains(QLatin1Char(';')))
     {
@@ -300,7 +327,7 @@ void DownloadViaggiaTreno::richiestaHTTPTreno(DownloadViaggiaTrenoItem *item)
         return;
     }
 
-    inviaGetJson(item, QStringLiteral("cercaNumeroTrenoTrenoAutocomplete/") + numero,
+    inviaGetJson(item, QStringLiteral("cercaNumeroTrenoTrenoAutocomplete/") + segmentoPercorso(numero),
                  [this, item](QNetworkReply *reply)
     {
         if (!m_qvt->scheda(item->idScheda()))
@@ -321,7 +348,7 @@ void DownloadViaggiaTreno::richiestaHTTPTreno(DownloadViaggiaTrenoItem *item)
             return;
         }
         //autocompletamento vuoto: ViaggiaTreno può comunque conoscere la corsa tramite cercaNumeroTreno
-        inviaGetJson(item, QStringLiteral("cercaNumeroTreno/") + item->dato("Numero"),
+        inviaGetJson(item, QStringLiteral("cercaNumeroTreno/") + segmentoPercorso(item->dato("Numero")),
                      [this, item](QNetworkReply *reply)
         {
             if (!m_qvt->scheda(item->idScheda()))
@@ -377,7 +404,7 @@ void DownloadViaggiaTreno::gestisciCorseTreno(DownloadViaggiaTrenoItem *item, QL
     QMap<QString, QString> scelte;
     for (const CorsaTreno& corsa : std::as_const(corse))
     {
-        const QString data = QDateTime::fromMSecsSinceEpoch(corsa.millisPartenza, QTimeZone("Europe/Rome"))
+        const QString data = dataOraItaliana(corsa.millisPartenza)
                              .toString(QStringLiteral("dd/MM/yyyy HH:mm"));
         const QString origine = corsa.descrizioneOrigine.isEmpty() ? corsa.codiceOrigine : corsa.descrizioneOrigine;
         scelte.insert(data + QStringLiteral(" - ") + origine,
@@ -392,7 +419,7 @@ void DownloadViaggiaTreno::gestisciCorseTreno(DownloadViaggiaTrenoItem *item, QL
 void DownloadViaggiaTreno::richiestaAndamentoTreno(DownloadViaggiaTrenoItem *item, const QString& codiceOrigine,
                                                    const QString& millis)
 {
-    inviaGetJson(item, QStringLiteral("andamentoTreno/%1/%2/%3").arg(codiceOrigine, item->dato("Numero"), millis),
+    inviaGetJson(item, QStringLiteral("andamentoTreno/%1/%2/%3").arg(segmentoPercorso(codiceOrigine), segmentoPercorso(item->dato("Numero")), segmentoPercorso(millis)),
                  [this, item](QNetworkReply *reply)
     {
         SchedaQViaggiaTreno *scheda = m_qvt->scheda(item->idScheda());
@@ -451,23 +478,33 @@ void DownloadViaggiaTreno::downloadItaloEffettuato()
     if (scheda)
     {
         const QString numero = item->dato("Numero");
+        const QString erroreVT = item->dato("ErroreVT");
         const QByteArray risposta = reply->readAll();
         ParserItalo parser;
-        QString erroreJson;
-        const bool trovato = reply->error() == QNetworkReply::NoError
-                && parser.analizza(risposta, numero, erroreJson) && !parser.trenoNonPrevisto();
-        if (trovato)
+        QString errore;
+        if (reply->error() != QNetworkReply::NoError)
+            errore = reply->errorString();
+        else if (!parser.analizza(risposta, numero, errore) && errore.isEmpty())
+            errore = QStringLiteral("risposta non valida");
+
+        if (!errore.isEmpty())
+        {
+            //Italo non ha risposto o la risposta non è valida: è un errore di aggiornamento, non un treno assente
+            scheda->downloadItaloFinito(numero, {}, erroreVT.isEmpty() ? QStringLiteral("Italo: %1").arg(errore)
+                                                                       : QStringLiteral("ViaggiaTreno: %1").arg(erroreVT));
+        }
+        else if (!parser.trenoNonPrevisto())
         {
             scheda->downloadItaloFinito(numero, risposta);
         }
-        else if (!item->dato("ErroreVT").isEmpty())
+        else if (!erroreVT.isEmpty())
         {
             //ViaggiaTreno non ha risposto e Italo non ha il treno: l'errore di rete è l'informazione utile
-            scheda->downloadFallito(QStringLiteral("ViaggiaTreno: %1").arg(item->dato("ErroreVT")));
+            scheda->downloadFallito(QStringLiteral("ViaggiaTreno: %1").arg(erroreVT));
         }
         else
         {
-            //nessuno dei due servizi ha dati sulla corsa
+            //entrambi i servizi hanno risposto che non hanno dati sulla corsa
             scheda->downloadTrenoNonPrevisto(numero);
         }
     }

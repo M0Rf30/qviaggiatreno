@@ -39,7 +39,6 @@
 #include "schedastazione.h"
 #include "schedatreno.h"
 #include "qviaggiatreno.h"
-#include "utils.h"
 #include "qledindicator.h"
 
 // slot
@@ -144,90 +143,33 @@ void QViaggiaTreno::nuovaStazione()
         }
 }
 
-SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, int intervallo)
-{
-    //verifica che non esista già una scheda aperta per questo treno
-    QMapIterator<quint32, SchedaQViaggiaTreno*> it(m_listaSchede);
-    while (it.hasNext())
-    {
-        it.next();
-        if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsTreno)
-        {
-            SchedaTreno* scheda = qobject_cast<SchedaTreno*>(it.value());
-            //una ricerca per numero senza origine riusa una scheda aperta con lo stesso numero ancora da risolvere,
-            //così le ricerche ripetute non aprono schede in più. Una scheda già risolta a una corsa non blocca
-            //la lista di scelta: se l'utente sceglie la stessa corsa, verificaCorsaDuplicata chiude la nuova scheda.
-            //Per aprire un treno con lo stesso numero su un'altra rete si usa la scheda della stazione
-            if (!QString::compare(treno, scheda->numero()) && scheda->codiceOrigine().isEmpty())
-            {
-                //esiste già una scheda con questo nome, selezionala ed esci
-                m_schede->setCurrentWidget(scheda);
-                return nullptr;
-            }
-        }
-    }
-
-    //crea la scheda della stazione
-    SchedaTreno *scheda = new SchedaTreno(this, treno);
-
-    //aggiorna la lista delle schede e degli item
-    m_listaSchede.insert(scheda->idScheda(), scheda);
-
-    //cambia intervallo di aggiornamento se intervallo != 0
-    if (intervallo)
-        scheda->impostaIntervallo(intervallo);
-
-    //aggiorna la scheda e avvia il timer
-    scheda->aggiorna();
-    scheda->avvia();
-
-    //aggiunge la scheda al tabwidget assicurandosi che diventi la scheda corrente
-    m_schede->addTab(scheda, QIcon::fromTheme("view-more-horizontal-symbolic"), scheda->titolo());
-    m_schede->setCurrentWidget(scheda);
-
-    return scheda;
-}
-
-//il codice di origine ha la forma "CODICE;DATA": stesso treno e stessa data di partenza
-//sono la stessa corsa, anche se ci si arriva da stazioni o date diverse nella lista
+//il codice di origine ha la forma "CODICE;MILLIS" oppure "CODICE" quando la data non è nota
+//(tabellone di una stazione, sessione ripristinata). Stessa origine e stesso numero sono la stessa corsa;
+//la data di partenza si confronta solo se è nota su entrambi i lati
 static bool stessaCorsaTreno(const SchedaTreno* scheda, const QString& treno, const QString& codiceOrigine)
 {
     if (QString::compare(treno, scheda->numero()))
         return false;
 
     const QString codiceEsistente = scheda->codiceOrigine();
+    const QString origineNuova = codiceOrigine.section(';', 0, 0);
+    const QString origineEsistente = codiceEsistente.section(';', 0, 0);
+
+    //senza codice di origine si può solo riconoscere una scheda ancora da risolvere
+    if (origineNuova.isEmpty() || origineEsistente.isEmpty())
+        return origineNuova.isEmpty() && origineEsistente.isEmpty();
+
+    if (QString::compare(origineNuova, origineEsistente))
+        return false;
+
     const QString dataNuova = codiceOrigine.section(';', 1, 1);
     const QString dataEsistente = codiceEsistente.section(';', 1, 1);
-
-    //senza una data su entrambi i lati si confronta il codice completo
-    if (dataNuova.isEmpty() || dataEsistente.isEmpty())
-        return !QString::compare(codiceOrigine, codiceEsistente);
-
-    return !QString::compare(codiceOrigine.section(';', 0, 0), codiceEsistente.section(';', 0, 0))
-            && !QString::compare(dataNuova, dataEsistente);
+    return dataNuova.isEmpty() || dataEsistente.isEmpty() || !QString::compare(dataNuova, dataEsistente);
 }
 
-//crea una nuova scheda Treno specificando anche il codice di origine
-SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codiceOrigine, int intervallo)
+//crea la scheda del treno, la avvia e la aggiunge ai tab; usata da entrambi gli overload di nuovoTreno
+SchedaTreno* QViaggiaTreno::creaSchedaTreno(const QString& treno, const QString& codiceOrigine, int intervallo)
 {
-    //verifica che non esista già una scheda aperta per questo treno nella stessa data
-    QMapIterator<quint32, SchedaQViaggiaTreno*> it(m_listaSchede);
-    while (it.hasNext())
-    {
-        it.next();
-        if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsTreno)
-        {
-            SchedaTreno* scheda = qobject_cast<SchedaTreno*>(it.value());
-            if (stessaCorsaTreno(scheda, treno, codiceOrigine))
-            {
-                //esiste già una scheda con questo nome, selezionala ed esci
-                m_schede->setCurrentWidget(scheda);
-                return nullptr;
-            }
-        }
-    }
-
-    //crea la scheda della stazione
     SchedaTreno *scheda = new SchedaTreno(this, treno);
 
     //aggiorna la lista delle schede
@@ -237,11 +179,17 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codi
     if (intervallo)
         scheda->impostaIntervallo(intervallo);
 
-    // il metodo cambiaCodiceOrigine automaticamente avvia la scheda
-    scheda->cambiaCodiceOrigine(codiceOrigine);
-    //aggiorna la scheda e avvia il timer
-    //scheda->aggiorna();
-    //scheda->avvia();
+    if (codiceOrigine.isEmpty())
+    {
+        //aggiorna la scheda e avvia il timer
+        scheda->aggiorna();
+        scheda->avvia();
+    }
+    else
+    {
+        // il metodo cambiaCodiceOrigine automaticamente avvia la scheda
+        scheda->cambiaCodiceOrigine(codiceOrigine);
+    }
 
     //la data può cambiare dopo la scelta nella lista di disambiguazione
     connect(scheda, &SchedaTreno::codiceOrigineCambiato, this, &QViaggiaTreno::verificaCorsaDuplicata);
@@ -251,6 +199,42 @@ SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codi
     m_schede->setCurrentWidget(scheda);
 
     return scheda;
+}
+
+SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, int intervallo)
+{
+    //una ricerca per numero senza origine riusa una scheda aperta con lo stesso numero ancora da risolvere,
+    //così le ricerche ripetute non aprono schede in più. Una scheda già risolta a una corsa non blocca
+    //la lista di scelta: se l'utente sceglie la stessa corsa, verificaCorsaDuplicata chiude la nuova scheda.
+    //Per aprire un treno con lo stesso numero su un'altra rete si usa la scheda della stazione
+    for (SchedaQViaggiaTreno* altra : std::as_const(m_listaSchede))
+    {
+        SchedaTreno* scheda = altra->tipoScheda() == SchedaQViaggiaTreno::tsTreno ? qobject_cast<SchedaTreno*>(altra) : nullptr;
+        if (scheda && !QString::compare(treno, scheda->numero()) && scheda->codiceOrigine().isEmpty())
+        {
+            m_schede->setCurrentWidget(scheda);
+            return nullptr;
+        }
+    }
+
+    return creaSchedaTreno(treno, QString(), intervallo);
+}
+
+//crea una nuova scheda Treno specificando anche il codice di origine
+SchedaTreno* QViaggiaTreno::nuovoTreno(const QString& treno, const QString &codiceOrigine, int intervallo)
+{
+    //verifica che non esista già una scheda aperta per questa corsa
+    for (SchedaQViaggiaTreno* altra : std::as_const(m_listaSchede))
+    {
+        SchedaTreno* scheda = altra->tipoScheda() == SchedaQViaggiaTreno::tsTreno ? qobject_cast<SchedaTreno*>(altra) : nullptr;
+        if (scheda && stessaCorsaTreno(scheda, treno, codiceOrigine))
+        {
+            m_schede->setCurrentWidget(scheda);
+            return nullptr;
+        }
+    }
+
+    return creaSchedaTreno(treno, codiceOrigine, intervallo);
 }
 
 //la scheda ha una nuova data di partenza: se la stessa corsa è già aperta si tiene quella e si chiude questa
@@ -279,7 +263,7 @@ void QViaggiaTreno::verificaCorsaDuplicata(SchedaTreno* nuova)
     }
 }
 
-SchedaStazione* QViaggiaTreno::nuovaStazione(const QString& stazione, bool nomeEsatto, int intervallo, bool nonAvviare)
+SchedaStazione* QViaggiaTreno::nuovaStazione(const QString& stazione, bool nomeEsatto, int intervallo, bool nonAvviare, const QString& codice)
 {
     //se nel nome è presente un accento, sostituiscilo con l'entità (come nel nome memorizzato nella scheda)
     QString temp = stazione;
@@ -293,7 +277,9 @@ SchedaStazione* QViaggiaTreno::nuovaStazione(const QString& stazione, bool nomeE
         if (it.value()->tipoScheda() == SchedaQViaggiaTreno::tsStazione)
         {
             SchedaStazione* scheda = qobject_cast<SchedaStazione*>(it.value());
-            if (!QString::compare(temp, scheda->nomeStazione(), Qt::CaseInsensitive))
+            //il nome di una scheda può essere cambiato dalla scelta di una stazione: si confronta anche il codice
+            if (!QString::compare(temp, scheda->nomeStazione(), Qt::CaseInsensitive)
+                || (!codice.isEmpty() && !QString::compare(codice, scheda->codiceStazione())))
             {
                 //esiste già una scheda con questo nome, selezionala ed esci
                 m_schede->setCurrentWidget(scheda);

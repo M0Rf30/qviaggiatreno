@@ -1,19 +1,17 @@
-# Libreria con la logica di analisi delle pagine (senza dipendenze dalla GUI
-# dell'applicazione), condivisa tra l'eseguibile e i test.
+# Libreria con i parser delle risposte JSON e i modelli dei dati (senza dipendenze
+# dalle schede dell'applicazione), condivisa tra l'eseguibile e i test.
 qt_add_library(qviaggiatreno_core STATIC
     parser_italo.cpp parser_italo.h
     modello_viaggiatreno.cpp modello_viaggiatreno.h
     modello_stazione.cpp modello_stazione.h
     parser_stazione_italo.cpp parser_stazione_italo.h
     parser_json_viaggiatreno.cpp parser_json_viaggiatreno.h
-    utils.cpp utils.h
 )
 target_include_directories(qviaggiatreno_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(qviaggiatreno_core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
-    Qt6::Xml
 )
 
 qt_add_executable(qviaggiatreno WIN32 MACOSX_BUNDLE
@@ -38,6 +36,7 @@ target_compile_definitions(qviaggiatreno PRIVATE QVT_VERSION="${PROJECT_VERSION}
 target_link_libraries(qviaggiatreno PRIVATE
     qviaggiatreno_core
     Qt6::Network
+    Qt6::Xml
 )
 
 install(TARGETS qviaggiatreno

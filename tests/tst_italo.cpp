@@ -286,6 +286,45 @@ private slots:
         QCOMPARE(unito.at(2).numero(), QString("9700"));
         QCOMPARE(unito.at(3).numero(), QString("3000"));
     }
+
+    void uniscePassandoLaMezzanotte()
+    {
+        //le righe di ViaggiaTreno restano nell'ordine ricevuto; l'Italo delle 00:10 va dopo quelle delle 23:xx
+        auto treno = [](const QString& categoria, const QString& numero, const QString& orario, qint64 millis)
+        {
+            StazioneVT::DatiTreno t;
+            t.impostaCategoria(categoria);
+            t.impostaNumero(numero);
+            t.impostaOrario(orario);
+            t.impostaOrarioMillis(millis);
+            return t;
+        };
+        const qint64 m2330 = 1784237400000, m0010 = m2330 + 40 * 60000, m0030 = m2330 + 60 * 60000;
+        const QList<StazioneVT::DatiTreno> vt = {treno("REG", "1", "23:30", m2330), treno("REG", "2", "0:30", m0030)};
+        const QList<StazioneVT::DatiTreno> italo = {treno("Italo", "9900", "00:10", m0010)};
+        const QList<StazioneVT::DatiTreno> unito = ParserStazioneItalo::unisci(vt, italo);
+        QCOMPARE(unito.size(), 3);
+        QCOMPARE(unito.at(0).numero(), QString("1"));
+        QCOMPARE(unito.at(1).numero(), QString("9900"));
+        QCOMPARE(unito.at(2).numero(), QString("2"));
+    }
+
+    void tabelloneItaloDataGliOrariOltreMezzanotte()
+    {
+        ParserStazioneItalo parser;
+        QString errore;
+        //23:50 del 15 luglio 2026 a Roma (21:50 UTC)
+        const QDateTime adesso(QDate(2026, 7, 15), QTime(21, 50), QTimeZone::utc());
+        QVERIFY(parser.analizza("{\"IsEmpty\":false,\"LastUpdate\":\"23:50\",\"ListaTreniArrivo\":[],"
+                                "\"ListaTreniPartenza\":[{\"Numero\":\"9900\",\"DescrizioneLocalita\":\"Roma Termini\","
+                                "\"OraPassaggio\":\"00:10\",\"Ritardo\":0,\"Binario\":null},"
+                                "{\"Numero\":\"9901\",\"DescrizioneLocalita\":\"Roma Termini\","
+                                "\"OraPassaggio\":\"23:55\",\"Ritardo\":0,\"Binario\":null}]}", errore, adesso));
+        QCOMPARE(parser.partenze().size(), 2);
+        //00:10 del 16 luglio = 22:10 UTC del 15
+        QCOMPARE(parser.partenze().at(0).orarioMillis(), QDateTime(QDate(2026, 7, 15), QTime(22, 10), QTimeZone::utc()).toMSecsSinceEpoch());
+        QCOMPARE(parser.partenze().at(1).orarioMillis(), QDateTime(QDate(2026, 7, 15), QTime(21, 55), QTimeZone::utc()).toMSecsSinceEpoch());
+    }
 };
 
 QTEST_MAIN(TestItalo)

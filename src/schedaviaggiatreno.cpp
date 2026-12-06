@@ -20,11 +20,25 @@
 
 
 #include "schedaviaggiatreno.h"
+#include "parser_json_viaggiatreno.h"
 #include "qviaggiatreno.h"
 
 #include <QApplication>
 #include <QFontMetrics>
 #include <QPalette>
+
+QString codiceCorsaAggiornato(const QString& codiceOrigine, bool conclusa)
+{
+    const QString millis = codiceOrigine.section(';', 1, 1);
+    if (millis.isEmpty())
+        return codiceOrigine;
+
+    const QDateTime partenza = dataOraItaliana(millis.toLongLong());
+    const QDateTime oggi = dataOraItaliana(QDateTime::currentMSecsSinceEpoch());
+    if (partenza.date() < oggi.date() && (conclusa || partenza.daysTo(oggi) > 1))
+        return codiceOrigine.section(';', 0, 0);
+    return codiceOrigine;
+}
 
 unsigned long SchedaQViaggiaTreno::s_id = 0;
 QString SchedaQViaggiaTreno::statoNuovaScheda = QString::fromUtf8("Nuova scheda");

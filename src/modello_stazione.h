@@ -55,7 +55,17 @@ public:
     //imposta il ritardo
     void impostaRitardo(const QString& rit) { m_ritardo = rit; }
 
+    //restituisce l'istante reale (ms dall'epoca) dell'orario, 0 se non noto
+    qint64 orarioMillis() const { return m_orarioMillis; }
+    void impostaOrarioMillis(qint64 ms) { m_orarioMillis = ms; }
+
+    //restituisce lo stato particolare del treno (ad esempio "Soppresso"), vuoto se regolare
+    QString stato() const { return m_stato; }
+    void impostaStato(const QString& stato) { m_stato = stato; }
+
   private:
+    qint64 m_orarioMillis = 0;
+    QString m_stato;
     QString m_categoria, m_numero, m_stazione, m_binario_prog, m_binario_reale, m_orario, m_ritardo, m_codice;
 };
 }

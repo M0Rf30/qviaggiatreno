@@ -7,7 +7,33 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QLocale>
 #include <QTimeZone>
+
+const QTimeZone& fusoRoma()
+{
+    static const QTimeZone fuso(QByteArrayLiteral("Europe/Rome"));
+    return fuso;
+}
+
+QDateTime dataOraItaliana(qint64 millis)
+{
+    const QDateTime utc = QDateTime::fromMSecsSinceEpoch(millis, QTimeZone::utc());
+    //senza database dei fusi orari si ripiega sull'ora locale del sistema
+    return fusoRoma().isValid() ? utc.toTimeZone(fusoRoma()) : utc.toLocalTime();
+}
+
+QString dataTabellone(const QDateTime& istante)
+{
+    const QDateTime ora = istante.isValid() && fusoRoma().isValid() ? istante.toTimeZone(fusoRoma())
+                                                                    : istante.toLocalTime();
+    const int minuti = qAbs(ora.offsetFromUtc()) / 60;
+    const QString scarto = QStringLiteral("GMT%1%2%3").arg(ora.offsetFromUtc() < 0 ? '-' : '+')
+            .arg(minuti / 60, 2, 10, QLatin1Char('0')).arg(minuti % 60, 2, 10, QLatin1Char('0'));
+    const QString nomeFuso = ora.isDaylightTime() ? QStringLiteral("Ora legale") : QStringLiteral("Ora standard");
+    return QLocale::c().toString(ora, QStringLiteral("ddd MMM dd yyyy HH:mm:ss ")) + scarto
+            + QStringLiteral(" (%1 dell’Europa centrale)").arg(nomeFuso);
+}
 
 namespace
 {
@@ -138,7 +164,9 @@ QList<TrenoTabellone> parseTabellone(const QByteArray& json, bool arrivo)
         t.dataPartenzaMillis = millis(o, "dataPartenzaTreno");
         t.orarioMillis = millis(o, arrivo ? "orarioArrivo" : "orarioPartenza");
         t.ritardo = intero(o, "ritardo");
-        t.cancellato = intero(o, "provvedimento") == 1;
+        const int provvedimento = intero(o, "provvedimento");
+        t.cancellato = provvedimento == 1;
+        t.parzialmenteSoppresso = provvedimento == 2;
         t.effettuato = arrivo ? booleano(o, "arrivato") : (o.contains("nonPartito") && !booleano(o, "nonPartito"));
         const char* binPrg = arrivo ? "binarioProgrammatoArrivoDescrizione" : "binarioProgrammatoPartenzaDescrizione";
         const char* binEff = arrivo ? "binarioEffettivoArrivoDescrizione" : "binarioEffettivoPartenzaDescrizione";
@@ -160,6 +188,16 @@ bool parseAndamentoTreno(const QByteArray& json, AndamentoTreno& andamento)
     andamento.categoria = testo(o, "categoriaDescrizione");
     if (andamento.categoria.isEmpty())
         andamento.categoria = testo(o, "categoria");
+    //per FR e IC ViaggiaTreno lascia vuoti i campi categoria: resta solo compNumeroTreno, ad esempio " FR 9723"
+    if (andamento.categoria.isEmpty())
+    {
+        QString composto = testo(o, "compNumeroTreno");
+        if (composto.endsWith(andamento.numero))
+            composto.chop(andamento.numero.size());
+        andamento.categoria = composto.trimmed();
+    }
+    andamento.codiceOrigine = testo(o, "idOrigine");
+    andamento.dataPartenzaMillis = millis(o, "dataPartenzaTreno");
     andamento.origine = testo(o, "origine");
     andamento.destinazione = testo(o, "destinazione");
     andamento.ritardo = intero(o, "ritardo");
@@ -217,10 +255,10 @@ QString oraItaliana(qint64 millis)
 {
     if (millis == 0)
         return QString();
-    return QDateTime::fromMSecsSinceEpoch(millis, QTimeZone("Europe/Rome")).toString("HH:mm");
+    return dataOraItaliana(millis).toString("HH:mm");
 }
 
-//orario previsto più il ritardo della fermata, per le fermate non ancora effettuate
+//orario previsto più il ritardo del treno, per le fermate non ancora effettuate
 QString oraStimata(qint64 programmata, int ritardo)
 {
     if (programmata == 0)
@@ -281,7 +319,7 @@ void impostaDatiTreno(const AndamentoTreno& andamento, TrenoVT::DatiTreno& treno
         if (andamento.arrivato)
             treno.impostaDato(TrenoVT::dtOrarioArrivo, oraItaliana(ultima.arrivoRealeMillis));
         else
-            treno.impostaDato(TrenoVT::dtOrarioArrivo, oraStimata(ultima.arrivoProgrammatoMillis, ultima.ritardo));
+            treno.impostaDato(TrenoVT::dtOrarioArrivo, oraStimata(ultima.arrivoProgrammatoMillis, andamento.ritardo));
     }
 
     for (const FermataTreno& f : andamento.fermate)
@@ -300,7 +338,8 @@ void impostaDatiTreno(const AndamentoTreno& andamento, TrenoVT::DatiTreno& treno
         if (f.effettuata)
             fermata->impostaOraArrivoReale(oraItaliana(f.arrivoRealeMillis ? f.arrivoRealeMillis : f.partenzaRealeMillis));
         else if (!f.soppressa)
-            fermata->impostaOraArrivoStimata(oraStimata(programmata, f.ritardo));
+            //ViaggiaTreno lascia a 0 il ritardo delle fermate future: vale il ritardo del treno
+            fermata->impostaOraArrivoStimata(oraStimata(programmata, andamento.ritardo));
 
         treno.aggiungiFermata(fermata);
     }
@@ -320,6 +359,11 @@ QList<StazioneVT::DatiTreno> righeTabellone(const QList<TrenoTabellone>& righe, 
         treno.impostaBinarioReale(r.binarioReale);
         treno.impostaOrario(oraItaliana(r.orarioMillis));
         treno.impostaRitardo(QString::number(r.ritardo));
+        treno.impostaOrarioMillis(r.orarioMillis);
+        if (r.cancellato)
+            treno.impostaStato(QStringLiteral("Soppresso"));
+        else if (r.parzialmenteSoppresso)
+            treno.impostaStato(QStringLiteral("Parzialmente soppresso"));
         treni.append(treno);
     }
     return treni;

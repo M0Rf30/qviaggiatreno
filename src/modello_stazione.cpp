@@ -138,7 +138,9 @@ QVariant ModelloStazione::data(const QModelIndex &index, int role) const
         int rit = m_treni.at(riga).ritardo().toInt(&ok);
 
         //selezione un colore opportuno per la riga di testo
-        if (rit > 2 && rit<= 10)
+        if (!m_treni.at(riga).stato().isEmpty())
+            colore = Qt::red;
+        else if (rit > 2 && rit<= 10)
             colore = Qt::darkYellow;
         else if (rit > 10)
             colore = Qt::red;
@@ -175,6 +177,8 @@ QVariant ModelloStazione::data(const QModelIndex &index, int role) const
         case StazioneVT::colBinReale: return m_treni.at(riga).binarioReale(); break;
         case StazioneVT::colOrario: return m_treni.at(riga).orario(); break;
         case StazioneVT::colRitardo: {
+            if (!m_treni.at(riga).stato().isEmpty())
+                return m_treni.at(riga).stato();
             QString rit = m_treni.at(riga).ritardo();
             if (rit == "0")
                 return QString::fromUtf8("In orario");

@@ -21,6 +21,14 @@ sudo cmake --install build
 
 I test usano QtTest; in assenza di display impostare `QT_QPA_PLATFORM=offscreen`.
 
+## Debug di rete
+
+Avviando il programma con `-d` (o `--debug`) ogni richiesta HTTP e la risposta grezza ricevuta vengono scritte su stderr, utile per segnalare problemi dovuti a cambiamenti dei servizi.
+
+```
+qviaggiatreno -d
+```
+
 ## Treni Italo
 
 Quando ViaggiaTreno non conosce un treno (ad esempio un Frecciarossa/Italo non previsto dal suo servizio), la scheda del treno e la lista dei treni interrogano anche il servizio pubblico di Italo (`italoinviaggio.italotreno.com`) e ne mostrano lo stato, il ritardo e le fermate. Il servizio non è documentato e può cambiare o non essere più disponibile: in tal caso la scheda segnala che l'aggiornamento non è riuscito.
