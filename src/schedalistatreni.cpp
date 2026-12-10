@@ -222,7 +222,8 @@ void SchedaListaTreni::completaTreno()
         //no, cambia stato e memorizza l'ora di fine aggiornamento
         m_trenoAttuale = "";
         m_ultimoAgg = QDateTime::currentDateTime();
-        m_widget->impostaAggiornamento(m_ultimoAgg.toString("dd/MM/yyyy hh:mm"));
+        const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+        m_widget->impostaAggiornamento(ultimoAggRoma.toString("dd/MM/yyyy hh:mm"));
         cambiaStato(statoMonitoraggioAttivo);
     }
     else

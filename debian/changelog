@@ -1,3 +1,10 @@
+qviaggiatreno (2026.12-2) unstable; urgency=medium
+
+  * Update copyright years
+  * Add patch to fix timezone issues (Closes: #596773)
+
+ -- Gianfranco Costamagna <locutusofborg@debian.org>  Sun, 06 Dec 2026 10:09:17 +0100
+
 qviaggiatreno (2026.12-1) unstable; urgency=medium
 
   [ Gianluca Boiano ]

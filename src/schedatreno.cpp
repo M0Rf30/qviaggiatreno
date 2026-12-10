@@ -21,6 +21,7 @@
 #include "qviaggiatreno.h"
 #include "download_viaggiatreno.h"
 #include "parser_italo.h"
+#include "parser_json_viaggiatreno.h"
 
 
 SchedaTreno::SchedaTreno(QViaggiaTreno *parent, const QString &numero, const unsigned int intervalloStandard) :
@@ -114,7 +115,8 @@ void SchedaTreno::downloadTrenoFinito(const QString& numero, const AndamentoTren
     m_widget->aggiornaTreno(m_orarioTreno);
     cambiaStato(statoMonitoraggioAttivo);
     emit messaggioStatus(QString::fromUtf8("Aggiornati dati treno %1").arg(titolo(true)));
-    m_widget->impostaAggiornamento(m_ultimoAgg.toString("dd/MM/yyyy hh:mm"));
+    const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+    m_widget->impostaAggiornamento(ultimoAggRoma.toString("dd/MM/yyyy hh:mm"));
 }
 
 //ViaggiaTreno ha più corse con questo numero: si chiede all'utente quale scegliere
@@ -138,7 +140,8 @@ void SchedaTreno::downloadTrenoNonPrevisto(const QString& numero)
     m_orarioTreno.inizializza();
     m_widget->impostaStato(TrenoVT::TrenoNonPrevisto);
     m_ultimoAgg = QDateTime::currentDateTime();
-    m_widget->impostaAggiornamento(QLocale().toString(m_ultimoAgg, QLocale::ShortFormat));
+    const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+    m_widget->impostaAggiornamento(QLocale().toString(ultimoAggRoma, QLocale::ShortFormat));
     cambiaStato(statoMonitoraggioAttivo);
 }
 
@@ -177,7 +180,8 @@ void SchedaTreno::downloadItaloFinito(const QString& numero, const QByteArray& r
     {
         m_widget->impostaStato(TrenoVT::TrenoNonPrevisto);
         m_ultimoAgg = QDateTime::currentDateTime();
-        m_widget->impostaAggiornamento(QLocale().toString(m_ultimoAgg, QLocale::ShortFormat));
+        const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+        m_widget->impostaAggiornamento(QLocale().toString(ultimoAggRoma, QLocale::ShortFormat));
         cambiaStato(statoMonitoraggioAttivo);
         return;
     }
@@ -187,7 +191,8 @@ void SchedaTreno::downloadItaloFinito(const QString& numero, const QByteArray& r
     m_ultimoAgg = QDateTime::currentDateTime();
     cambiaStato(statoMonitoraggioAttivo);
     emit messaggioStatus(QString::fromUtf8("Aggiornati dati treno %1 da Italo").arg(titolo(true)));
-    m_widget->impostaAggiornamento(m_ultimoAgg.toString("dd/MM/yyyy hh:mm") + QString::fromUtf8(" (fonte: Italo)"));
+    const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+    m_widget->impostaAggiornamento(ultimoAggRoma.toString("dd/MM/yyyy hh:mm") + QString::fromUtf8(" (fonte: Italo)"));
 }
 
 

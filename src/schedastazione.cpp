@@ -275,7 +275,8 @@ void SchedaStazione::aggiornaTabelloni()
     riapplicaFiltroPartenze();
 
     m_ultimoAgg = QDateTime::currentDateTime();
-    QString aggiornamento = QStringLiteral("Ultimo aggiornamento: %1").arg(m_ultimoAgg.toString("dd/MM/yyyy hh:mm"));
+    const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+    QString aggiornamento = QStringLiteral("Ultimo aggiornamento: %1").arg(ultimoAggRoma.toString("dd/MM/yyyy hh:mm"));
     if (m_italoDisponibile)
         aggiornamento += QStringLiteral(" - Italo %1").arg(m_aggiornamentoItalo);
     else if (m_italoInAttesa)
