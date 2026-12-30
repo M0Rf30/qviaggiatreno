@@ -1,5 +1,6 @@
 2026.12
 
+  * Updated confidently matched station coordinates using OpenStreetMap railway data
   * Retry railway routing with the any-track profile when the default cannot find
     a connection, and correct Manta station's coordinates
   * Correct the Cuneo–Breil line's French station coordinates

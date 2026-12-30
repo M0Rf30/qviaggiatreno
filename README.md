@@ -45,6 +45,8 @@ La mappa delle stazioni (menu QViaggiaTreno → "Mappa delle stazioni...") mostr
 
 La mappa del percorso del treno mostra le fermate del treno, localizzate con il catalogo delle stazioni incluso nell'applicazione. Le tratte già percorse e quelle future sono colorate in modo diverso, e un marcatore indica l'ultimo rilevamento. Il tracciato ferroviario è richiesto al servizio OpenRailRouting; se il profilo predefinito non trova un collegamento, viene riprovato con il profilo any-track. Se neanche questo trova il percorso, o il servizio non risponde, le tratte sono disegnate come linee rette.
 
+Le coordinate delle stazioni sono integrate con dati © OpenStreetMap contributors, disponibili sotto la [Open Database Licence](https://www.openstreetmap.org/copyright). Le corrispondenze non certe restano invariate.
+
 Le tessere della mappa vengono scaricate da internet e richiedono quindi una connessione attiva. Il tracciato ferroviario usa OpenRailRouting e, in caso di errore, ricorre alle linee rette.
 
 ## Ringraziamenti
