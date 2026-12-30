@@ -12,6 +12,7 @@
 
 #include <algorithm>
 
+#include <QDebug>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -24,6 +25,7 @@ namespace
 {
 const char* const urlInstradamento = "https://routing.openrailrouting.org/route";
 const char* const profiloInstradamento = "tgv_all";
+const char* const profiloAlternativo = "all_tracks";
 const int richiesteContemporanee = 4;
 
 const QColor colorePercorso(0x00, 0x66, 0x33);
@@ -139,7 +141,8 @@ void MappaTreno::avviaRichieste()
         QUrlQuery query;
         query.addQueryItem(QStringLiteral("point"), QStringLiteral("%1,%2").arg(richiesta.da.lat, 0, 'f', 6).arg(richiesta.da.lon, 0, 'f', 6));
         query.addQueryItem(QStringLiteral("point"), QStringLiteral("%1,%2").arg(richiesta.a.lat, 0, 'f', 6).arg(richiesta.a.lon, 0, 'f', 6));
-        query.addQueryItem(QStringLiteral("profile"), QString::fromLatin1(profiloInstradamento));
+        query.addQueryItem(QStringLiteral("profile"), QString::fromLatin1(
+            richiesta.profiloAlternativo ? profiloAlternativo : profiloInstradamento));
         query.addQueryItem(QStringLiteral("points_encoded"), QStringLiteral("false"));
         query.addQueryItem(QStringLiteral("instructions"), QStringLiteral("false"));
         query.addQueryItem(QStringLiteral("calc_points"), QStringLiteral("true"));
@@ -152,10 +155,29 @@ void MappaTreno::avviaRichieste()
         m_inCorso.insert(risposta, richiesta);
         connect(risposta, &QNetworkReply::finished, this, [this, risposta]() {
             const RichiestaRotta richiestaCompletata = m_inCorso.take(risposta);
-            //un errore (per esempio 400 quando non esiste collegamento) produce la linea retta
             QVector<Mappa::PuntoGeografico> percorso;
             if (risposta->error() == QNetworkReply::NoError)
                 percorso = Mappa::percorsoFerroviario(risposta->readAll());
+            const int statoHttp = risposta->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (Mappa::riprovaConQualsiasiBinario(richiestaCompletata.profiloAlternativo, statoHttp,
+                                                   risposta->error() == QNetworkReply::NoError, percorso.isEmpty()))
+            {
+                RichiestaRotta alternativa = richiestaCompletata;
+                alternativa.profiloAlternativo = true;
+                m_coda.enqueue(alternativa);
+                risposta->deleteLater();
+                avviaRichieste();
+                return;
+            }
+            if (risposta->error() != QNetworkReply::NoError && statoHttp != 400)
+            {
+                qWarning() << "OpenRailRouting:" << risposta->errorString();
+                m_pendenti.remove(richiestaCompletata.chiave);
+                risposta->deleteLater();
+                avviaRichieste();
+                update();
+                return;
+            }
             if (!Mappa::percorsoPlausibile(percorso, richiestaCompletata.da, richiestaCompletata.a))
                 percorso.clear();
             m_rotte.insert(richiestaCompletata.chiave, percorso);

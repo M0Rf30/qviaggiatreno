@@ -1,5 +1,7 @@
 2026.12
 
+  * Retry railway routing with the any-track profile when the default cannot find
+    a connection, and correct Manta station's coordinates
   * Ported to Qt 6 (>= 6.4); build now uses CMake
   * Removed QtWebKit dependency
   * Added automatic tests

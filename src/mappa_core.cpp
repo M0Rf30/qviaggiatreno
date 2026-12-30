@@ -151,6 +151,11 @@ double distanzaKm(const PuntoGeografico& a, const PuntoGeografico& b)
     return 2.0 * raggioTerra * std::asin(std::min(1.0, std::sqrt(h)));
 }
 
+bool riprovaConQualsiasiBinario(bool giaRiprovato, int statoHttp, bool rispostaRiuscita, bool percorsoAssente)
+{
+    return !giaRiprovato && (statoHttp == 400 || (rispostaRiuscita && percorsoAssente));
+}
+
 QList<Gruppo> raggruppa(const QList<QPointF>& punti, double cellaPx)
 {
     //prima fase: celle della griglia, ciascuna con il baricentro dei suoi punti

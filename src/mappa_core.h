@@ -69,6 +69,8 @@ QList<Gruppo> raggruppa(const QList<QPointF>& punti, double cellaPx = 56.0);
 //coordinate del primo percorso della risposta di OpenRailRouting (GeoJSON, [lon,lat]); vuoto se assente
 QVector<PuntoGeografico> percorsoFerroviario(const QByteArray& risposta);
 
+bool riprovaConQualsiasiBinario(bool giaRiprovato, int statoHttp, bool rispostaRiuscita, bool percorsoAssente);
+
 //un tracciato è accettato solo se non è molto più lungo del percorso in linea d'aria
 bool percorsoPlausibile(const QVector<PuntoGeografico>& percorso, const PuntoGeografico& da, const PuntoGeografico& a);
 }

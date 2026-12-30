@@ -98,6 +98,16 @@ private slots:
         const QVector<Mappa::PuntoGeografico> deviato{da, {47.0, 9.0}, {47.0, 10.0}, a};
         QVERIFY(!Mappa::percorsoPlausibile(deviato, da, a));
     }
+
+    void riprovaSoloQuandoIlPrimoProfiloNonTrovaIlPercorso()
+    {
+        QVERIFY(Mappa::riprovaConQualsiasiBinario(false, 400, false, true));
+        QVERIFY(Mappa::riprovaConQualsiasiBinario(false, 200, true, true));
+        QVERIFY(!Mappa::riprovaConQualsiasiBinario(false, 200, true, false));
+        QVERIFY(!Mappa::riprovaConQualsiasiBinario(false, 500, false, true));
+        QVERIFY(!Mappa::riprovaConQualsiasiBinario(true, 400, false, true));
+        QVERIFY(!Mappa::riprovaConQualsiasiBinario(true, 200, true, true));
+    }
 };
 
 QTEST_MAIN(TestMappa)

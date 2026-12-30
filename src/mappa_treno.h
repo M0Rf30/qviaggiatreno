@@ -56,6 +56,7 @@ private:
         QString chiave;
         Mappa::PuntoGeografico da;
         Mappa::PuntoGeografico a;
+        bool profiloAlternativo = false;
     };
 
     void ricostruisci(const TrenoVT::DatiTreno& treno);
