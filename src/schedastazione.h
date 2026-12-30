@@ -68,6 +68,10 @@ public:
     bool attendeStazioneItalo(quint64 generazione) const {return m_generazioneItalo == generazione;}
     void downloadStazioneItaloFinito(quint64 generazione, bool supportata, const QByteArray& risposta,
                                      const QString& errore = QString());
+    //usati dal downloader per consegnare il tabellone Arenaways alla richiesta con generazione
+    bool attendeStazioneArenaways(quint64 generazione) const {return m_generazioneArenaways == generazione;}
+    void downloadStazioneArenawaysFinito(quint64 generazione, const QList<StazioneVT::DatiTreno>& arrivi,
+                                         const QList<StazioneVT::DatiTreno>& partenze, const QString& errore);
 
 public Q_SLOTS:
     void aggiorna() override;
@@ -96,10 +100,16 @@ private:
     quint64 m_generazioneItalo = 0;
     QString m_nomeItalo, m_erroreVT, m_erroreItalo, m_aggiornamentoItalo;
     bool m_vtDisponibile = false, m_italoDisponibile = false, m_italoInAttesa = false, m_vtInAttesa = false;
+    //tabellone Arenaways della linea Cuneo-Savigliano: disponibile solo per le stazioni di quella linea
+    quint64 m_generazioneArenaways = 0;
+    QString m_codiceArenaways, m_erroreArenaways;
+    bool m_arenawaysInAttesa = false;
+    QList<StazioneVT::DatiTreno> m_arriviArenaways, m_partenzeArenaways;
     //true quando il monitoraggio è fermo perché il nome non è valido per ViaggiaTreno
     bool m_fermataPerNome = false;
     QList<StazioneVT::DatiTreno> m_arriviVT, m_partenzeVT, m_arriviItalo, m_partenzeItalo;
     void richiediStazioneItalo();
+    void richiediStazioneArenaways();
     void aggiornaTabelloni();
     WidgetStazione* m_widgetStazione;
     //codici delle stazioni trovate per nome (nome → codice), usati per scegliere la stazione
@@ -125,6 +135,7 @@ Q_SIGNALS:
     void downloadStazione(quint32, const QString&);
     void downloadStazioneConCodice(quint32, const QString&);
     void downloadStazioneItalo(quint32, const QString&, quint64);
+    void downloadStazioneArenaways(quint32, const QString&, const QString&, quint64);
 
 };
 

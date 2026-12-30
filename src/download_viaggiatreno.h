@@ -27,8 +27,11 @@
 #include <QObject>
 #include <QPair>
 #include <QQueue>
+#include <QSet>
 #include <QString>
 #include <functional>
+#include <memory>
+
 
 #include "parser_json_viaggiatreno.h"
 
@@ -60,6 +63,9 @@ public slots:
 	//richiede il tabellone della stazione a Italo in viaggio; la generazione scarta le risposte superate
 	void downloadStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione);
 
+	//richiede ad Arenaways il tabellone della stazione, se fa parte della linea Cuneo-Savigliano
+	void downloadStazioneArenaways(quint32 idScheda, const QString& codiceStazione, const QString& nomeStazione, quint64 generazione);
+
 	//mette in coda la richiesta di scaricare l'andamento di un treno dal servizio JSON di ViaggiaTreno.
 	//codiceCorsa è vuoto per la ricerca per numero, oppure "CODICE" (stazione di origine) o "CODICE;MILLIS"
 	//(partenza della corsa scelta tra quelle proposte)
@@ -79,7 +85,23 @@ private:
 	void richiestaAndamentoTreno(DownloadViaggiaTrenoItem *item, const QString& codiceOrigine, const QString& millis);
 	void gestisciCorseTreno(DownloadViaggiaTrenoItem *item, QList<CorsaTreno> corse);
 	void richiestaHTTPItalo(DownloadViaggiaTrenoItem *item);
+	void richiestaHTTPArenaways(DownloadViaggiaTrenoItem *item);
 	void richiestaHTTPStazioneItalo(quint32 idScheda, const QString& nomeStazione, quint64 generazione);
+
+	//tabellone di una stazione della linea Cuneo-Savigliano in costruzione: le pagine delle tratte danno
+	//i numeri dei treni, quelle dei treni le righe del tabellone
+	struct TabellonArenaways
+	{
+		quint32 idScheda = 0;
+		QString nome;
+		quint64 generazione = 0;
+		int inAttesa = 0;
+		QSet<QString> numeri;
+		QList<StazioneVT::DatiTreno> arrivi, partenze;
+		QString errore;
+	};
+	void richiestaTreniArenaways(const std::shared_ptr<TabellonArenaways>& tabellone);
+	void completaTabellonArenaways(const std::shared_ptr<TabellonArenaways>& tabellone);
 
 	//elenco stazioni di Italo in viaggio, scaricato una volta sola e poi riusato
 	QJsonArray m_stazioniItalo;
@@ -96,6 +118,7 @@ private:
 private slots:
 	void download();
     void downloadItaloEffettuato();
+    void downloadArenawaysEffettuato();
     void controllaViaggiaTreno();
     void controlloTerminato();
 

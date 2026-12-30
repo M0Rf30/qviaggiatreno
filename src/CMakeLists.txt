@@ -2,6 +2,7 @@
 # dalle schede dell'applicazione), condivisa tra l'eseguibile e i test.
 qt_add_library(qviaggiatreno_core STATIC
     parser_italo.cpp parser_italo.h
+    parser_arenaways.cpp parser_arenaways.h
     modello_viaggiatreno.cpp modello_viaggiatreno.h
     modello_stazione.cpp modello_stazione.h
     parser_stazione_italo.cpp parser_stazione_italo.h

@@ -20,6 +20,7 @@
 #include "qviaggiatreno.h"
 #include "download_viaggiatreno.h"
 #include "parser_stazione_italo.h"
+#include "parser_arenaways.h"
 #include "parser_json_viaggiatreno.h"
 
 #include <QInputDialog>
@@ -67,6 +68,7 @@ SchedaStazione::SchedaStazione(QViaggiaTreno* parent, const QString& nome, bool 
     connect(this, &SchedaStazione::downloadStazione, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadStazione);
     connect(this, &SchedaStazione::downloadStazioneConCodice, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadStazioneCodice);
     connect(this, &SchedaStazione::downloadStazioneItalo, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadStazioneItalo);
+    connect(this, &SchedaStazione::downloadStazioneArenaways, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadStazioneArenaways);
 
 }
 
@@ -188,6 +190,7 @@ void SchedaStazione::downloadTabelloni(const QList<StazioneVT::DatiTreno>& arriv
     m_erroreVT.clear();
     if (m_nomeItalo.compare(nomeStazione(), Qt::CaseInsensitive) != 0)
         richiediStazioneItalo();
+    richiediStazioneArenaways();
     aggiornaTabelloni();
 }
 
@@ -236,7 +239,44 @@ void SchedaStazione::downloadStazioneItaloFinito(quint64 generazione, bool suppo
     }
 }
 
-//mostra nelle tabelle l'unione dei dati di ViaggiaTreno e di Italo disponibili
+//invia al downloader la richiesta del tabellone Arenaways, identificata da una generazione
+//così le risposte di richieste superate vengono scartate; senza tratte per la stazione non c'è nulla da chiedere
+void SchedaStazione::richiediStazioneArenaways()
+{
+    ++m_generazioneArenaways;
+    if (m_codiceArenaways != codiceStazione())
+    {
+        m_codiceArenaways = codiceStazione();
+        m_arriviArenaways.clear();
+        m_partenzeArenaways.clear();
+    }
+    m_erroreArenaways.clear();
+    if (ParserArenaways::tratteStazione(codiceStazione()).isEmpty())
+    {
+        m_arenawaysInAttesa = false;
+        m_arriviArenaways.clear();
+        m_partenzeArenaways.clear();
+        return;
+    }
+    m_arenawaysInAttesa = true;
+    emit downloadStazioneArenaways(idScheda(), codiceStazione(), nomeStazione(), m_generazioneArenaways);
+}
+
+//riceve il tabellone Arenaways scaricato per la stazione; lo scarto se la richiesta è stata superata
+void SchedaStazione::downloadStazioneArenawaysFinito(quint64 generazione, const QList<StazioneVT::DatiTreno>& arrivi,
+                                                   const QList<StazioneVT::DatiTreno>& partenze, const QString& errore)
+{
+    if (!attendeStazioneArenaways(generazione))
+        return;
+    m_arenawaysInAttesa = false;
+    m_arriviArenaways = arrivi;
+    m_partenzeArenaways = partenze;
+    m_erroreArenaways = errore;
+    if (m_vtDisponibile || m_italoDisponibile)
+        aggiornaTabelloni();
+}
+
+//mostra nelle tabelle l'unione dei dati di ViaggiaTreno, Italo e Arenaways disponibili
 void SchedaStazione::aggiornaTabelloni()
 {
     if (m_fermataPerNome && m_italoDisponibile)
@@ -248,17 +288,18 @@ void SchedaStazione::aggiornaTabelloni()
     emit(nomeSchedaCambiato(idScheda()));
     m_widgetStazione->impostaTitolo(titolo());
 
-    m_arrivi->aggiornaModello(ParserStazioneItalo::unisci(m_arriviVT, m_arriviItalo));
-    m_partenze->aggiornaModello(ParserStazioneItalo::unisci(m_partenzeVT, m_partenzeItalo));
+    m_arrivi->aggiornaModello(ParserArenaways::unisci(ParserStazioneItalo::unisci(m_arriviVT, m_arriviItalo), m_arriviArenaways));
+    m_partenze->aggiornaModello(ParserArenaways::unisci(ParserStazioneItalo::unisci(m_partenzeVT, m_partenzeItalo), m_partenzeArenaways));
 
     //le categorie mancanti da una fonte ancora in caricamento non sono scomparse
-    if (!m_italoInAttesa && !m_vtInAttesa)
+    const bool inAttesa = m_italoInAttesa || m_vtInAttesa || m_arenawaysInAttesa;
+    if (!inAttesa)
         eliminaFiltriNonApplicabili();
 
     //il filtro attivo resta selezionabile anche se la fonte in caricamento non l'ha ancora fornito
-    auto scelte = [this](QStringList valori, const QString& selezionato)
+    auto scelte = [this, inAttesa](QStringList valori, const QString& selezionato)
     {
-        if ((m_italoInAttesa || m_vtInAttesa) && selezionato != "Tutte" && !valori.contains(selezionato))
+        if (inAttesa && selezionato != "Tutte" && !valori.contains(selezionato))
             valori.append(selezionato);
         return valori;
     };
@@ -283,12 +324,14 @@ void SchedaStazione::aggiornaTabelloni()
         aggiornamento += QStringLiteral(" - Italo: aggiornamento in corso");
     if (m_vtInAttesa)
         aggiornamento += QStringLiteral(" - ViaggiaTreno: aggiornamento in corso");
-    const QString errore = QStringLiteral("%1 %2").arg(m_erroreVT, m_erroreItalo).trimmed();
+    if (m_arenawaysInAttesa)
+        aggiornamento += QStringLiteral(" - Arenaways: aggiornamento in corso");
+    const QString errore = QStringLiteral("%1 %2 %3").arg(m_erroreVT, m_erroreItalo, m_erroreArenaways).simplified();
     if (!errore.isEmpty())
         aggiornamento += QStringLiteral(" - Dati parziali: %1").arg(errore);
     m_widgetStazione->impostaAggiornamento(aggiornamento, !errore.isEmpty());
     cambiaStato(!errore.isEmpty() ? statoErrore
-                : (m_vtInAttesa || m_italoInAttesa) ? statoInAggiornamento : statoMonitoraggioAttivo);
+                : inAttesa ? statoInAggiornamento : statoMonitoraggioAttivo);
     emit messaggioStatus(QString::fromUtf8("Aggiornati dati stazione di %1").arg(titolo(true)));
 }
 

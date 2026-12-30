@@ -66,6 +66,7 @@ public slots:
     void rimuoviTreni();
     void rimuoviTuttiITreni();
     void downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
+    void downloadArenawaysFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
     void downloadFallito(const QString& errore) override;
     void cambiaCodiceOrigine(const QString& nuovoCodice);
 

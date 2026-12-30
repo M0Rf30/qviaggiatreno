@@ -81,6 +81,8 @@ public Q_SLOTS:
     virtual void downloadTabelloni(const QList<StazioneVT::DatiTreno>&, const QList<StazioneVT::DatiTreno>&) {}
     //risposta del servizio Italo (numero del treno, risposta grezza ed eventuale errore di rete)
     virtual void downloadItaloFinito(const QString&, const QByteArray&, const QString& = QString()) {}
+    //risposta del servizio Arenaways (numero del treno, pagina grezza ed eventuale errore)
+    virtual void downloadArenawaysFinito(const QString&, const QByteArray&, const QString& = QString()) {}
     //andamento di un treno scaricato dal servizio JSON di ViaggiaTreno
     virtual void downloadTrenoFinito(const QString&, const AndamentoTreno&) {}
     //più corse con lo stesso numero: etichetta data/ora → "NUMERO;CODICE;MILLIS"

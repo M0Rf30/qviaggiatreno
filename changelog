@@ -13,6 +13,8 @@
     the departure date is kept while the tab is open and dropped on the next day
   * Italo trains: trains unknown to ViaggiaTreno are looked up on the Italo service,
     which is also merged into the station boards
+  * Arenaways trains: trains unknown to ViaggiaTreno are looked up on the Arenaways
+    site, which also feeds the Cuneo–Savigliano line station boards
   * Fixed duplicate train tabs: the same run opened from a station board, from the
     list of runs or from a restored session now reuses the existing tab
   * Session restore: station filters are restored also for stations restored by code,

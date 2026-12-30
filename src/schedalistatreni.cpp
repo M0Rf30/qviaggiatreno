@@ -19,6 +19,7 @@
 #include "schedalistatreni.h"
 #include "download_viaggiatreno.h"
 #include "parser_italo.h"
+#include "parser_arenaways.h"
 #include "parser_json_viaggiatreno.h"
 #include "qviaggiatreno.h"
 #include "schedatreno.h"
@@ -199,6 +200,26 @@ void SchedaListaTreni::downloadItaloFinito(const QString& numero, const QByteArr
     ParserItalo parser;
     QString errore;
     if (!parser.analizza(risposta, numero, errore))
+    {
+        downloadFallito(errore);
+        return;
+    }
+    parser.aggiornaLista(*m_listatreni.value(numero));
+    completaTreno();
+}
+
+void SchedaListaTreni::downloadArenawaysFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete)
+{
+    if (numero != m_trenoAttuale || !m_listatreni.contains(numero))
+        return;
+    if (!erroreRete.isEmpty())
+    {
+        downloadFallito(erroreRete);
+        return;
+    }
+    ParserArenaways parser;
+    QString errore;
+    if (!parser.analizzaTreno(risposta, numero, errore))
     {
         downloadFallito(errore);
         return;

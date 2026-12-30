@@ -49,6 +49,7 @@ public slots:
     void downloadTrenoAmbiguo(const QString& numero, const QMap<QString, QString>& listaCodiciTreno) override;
     void downloadTrenoNonPrevisto(const QString& numero) override;
     void downloadItaloFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
+    void downloadArenawaysFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete = QString()) override;
     void downloadFallito(const QString& errore) override;
     void cambiaCodiceOrigine(const QString& nuovoCodice);
 

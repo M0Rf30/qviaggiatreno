@@ -20,6 +20,7 @@
 #include "qviaggiatreno.h"
 #include "parser_stazione_italo.h"
 #include "parser_italo.h"
+#include "parser_arenaways.h"
 #include "parser_json_viaggiatreno.h"
 #include "schedaviaggiatreno.h"
 #include "schedastazione.h"
@@ -41,6 +42,7 @@ const QByteArray s_userAgentJsonVT = QByteArrayLiteral("Mozilla/5.0 (X11; Linux 
                                                        "(KHTML, like Gecko) Chrome/120.0 Safari/537.36 QViaggiaTreno");
 //valore di CodiceCorsa che marca le righe del tabellone provenienti da Italo (vedi ParserStazioneItalo)
 const QString s_origineItalo = QStringLiteral("Italo");
+const QString s_origineArenaways = QStringLiteral("Arenaways");
 
 //codifica un segmento di percorso per il servizio JSON (come addPathSegment dell'app Android)
 QString segmentoPercorso(const QString& segmento)
@@ -215,6 +217,112 @@ void DownloadViaggiaTreno::richiestaHTTPStazioneItalo(quint32 idScheda, const QS
     });
 }
 
+//richiede le pagine delle tratte della stazione (solo linea Cuneo-Savigliano); con i numeri dei treni
+//si richiedono poi le pagine dei singoli treni, da cui si ricavano le righe del tabellone
+void DownloadViaggiaTreno::downloadStazioneArenaways(quint32 idScheda, const QString& codiceStazione,
+                                                     const QString& nomeStazione, quint64 generazione)
+{
+    SchedaStazione *scheda = qobject_cast<SchedaStazione*>(m_qvt->scheda(idScheda));
+    if (!scheda || !scheda->attendeStazioneArenaways(generazione))
+        return;
+    const QList<QPair<QString, QString>> tratte = ParserArenaways::tratteStazione(codiceStazione);
+    if (tratte.isEmpty())
+    {
+        scheda->downloadStazioneArenawaysFinito(generazione, {}, {}, {});
+        return;
+    }
+    auto tabellone = std::make_shared<TabellonArenaways>();
+    tabellone->idScheda = idScheda;
+    tabellone->nome = nomeStazione;
+    tabellone->generazione = generazione;
+    tabellone->inAttesa = tratte.size();
+    for (const QPair<QString, QString>& tratta : tratte)
+    {
+        QUrl url(QStringLiteral("https://arenaways.it/en/train/route/%1/%2")
+                 .arg(segmentoPercorso(tratta.first), segmentoPercorso(tratta.second)));
+        QNetworkRequest request(url);
+        request.setTransferTimeout(15000);
+        QNetworkReply *reply = m_nam->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, tabellone]()
+        {
+            QStringList numeri;
+            QString errore;
+            if (reply->error() == QNetworkReply::NoError)
+                ParserArenaways::analizzaTratta(reply->readAll(), numeri, errore);
+            else
+                errore = QStringLiteral("Arenaways: %1").arg(reply->errorString());
+            reply->deleteLater();
+            if (tabellone->errore.isEmpty())
+                tabellone->errore = errore;
+            for (const QString& numero : numeri)
+                tabellone->numeri.insert(numero);
+            if (--tabellone->inAttesa == 0)
+                richiestaTreniArenaways(tabellone);
+        });
+    }
+}
+
+//richiede ad Arenaways la pagina di ogni treno trovato sulle tratte e ne ricava le righe del tabellone
+void DownloadViaggiaTreno::richiestaTreniArenaways(const std::shared_ptr<TabellonArenaways>& tabellone)
+{
+    SchedaStazione *scheda = qobject_cast<SchedaStazione*>(m_qvt->scheda(tabellone->idScheda));
+    if (!scheda || !scheda->attendeStazioneArenaways(tabellone->generazione))
+        return;
+    QStringList numeri(tabellone->numeri.cbegin(), tabellone->numeri.cend());
+    numeri.sort();
+    if (numeri.isEmpty())
+    {
+        completaTabellonArenaways(tabellone);
+        return;
+    }
+    tabellone->inAttesa = numeri.size();
+    for (const QString& numero : numeri)
+    {
+        QUrl url(QStringLiteral("https://arenaways.it/en/train/%1").arg(segmentoPercorso(numero)));
+        QNetworkRequest request(url);
+        request.setTransferTimeout(15000);
+        QNetworkReply *reply = m_nam->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, tabellone, numero]()
+        {
+            if (reply->error() != QNetworkReply::NoError)
+            {
+                if (tabellone->errore.isEmpty())
+                    tabellone->errore = QStringLiteral("Arenaways: %1").arg(reply->errorString());
+            }
+            else
+            {
+                ParserArenaways parser;
+                QString errore;
+                if (!parser.analizzaTreno(reply->readAll(), numero, errore))
+                {
+                    if (tabellone->errore.isEmpty())
+                        tabellone->errore = errore;
+                }
+                else if (!parser.trenoNonPrevisto())
+                {
+                    StazioneVT::DatiTreno arrivo, partenza;
+                    if (parser.rigaStazione(tabellone->nome, true, arrivo))
+                        tabellone->arrivi.append(arrivo);
+                    if (parser.rigaStazione(tabellone->nome, false, partenza))
+                        tabellone->partenze.append(partenza);
+                }
+            }
+            reply->deleteLater();
+            if (--tabellone->inAttesa == 0)
+                completaTabellonArenaways(tabellone);
+        });
+    }
+}
+
+//consegna il tabellone Arenaways alla scheda; la scheda scarta le risposte superate
+void DownloadViaggiaTreno::completaTabellonArenaways(const std::shared_ptr<TabellonArenaways>& tabellone)
+{
+    SchedaStazione *scheda = qobject_cast<SchedaStazione*>(m_qvt->scheda(tabellone->idScheda));
+    if (scheda)
+        scheda->downloadStazioneArenawaysFinito(tabellone->generazione, tabellone->arrivi, tabellone->partenze,
+                                                tabellone->errore);
+}
+
 //costruisce un'istanza della classe DownloadViaggiaTrenoItem
 DownloadViaggiaTrenoItem::DownloadViaggiaTrenoItem(quint32 idScheda, TipoSchedaViaggiaTreno tipoScheda)
 {
@@ -315,6 +423,12 @@ void DownloadViaggiaTreno::richiestaHTTPTreno(DownloadViaggiaTrenoItem *item)
     if (codiceCorsa == s_origineItalo)
     {
         richiestaHTTPItalo(item);
+        return;
+    }
+    //riga del tabellone della linea Cuneo-Savigliano: il treno si cerca direttamente su Arenaways
+    if (codiceCorsa == s_origineArenaways)
+    {
+        richiestaHTTPArenaways(item);
         return;
     }
     //"CODICE;MILLIS": la corsa è già stata scelta dall'utente, si richiede direttamente l'andamento
@@ -495,14 +609,69 @@ void DownloadViaggiaTreno::downloadItaloEffettuato()
         {
             scheda->downloadItaloFinito(numero, risposta);
         }
+        else
+        {
+            //Italo non ha il treno: l'ultimo servizio interrogato è Arenaways, che prende in carico l'item
+            richiestaHTTPArenaways(item);
+            return;
+        }
+    }
+    delete item;
+}
+
+
+//richiede ad Arenaways i dati di un treno che ViaggiaTreno e Italo non hanno
+void DownloadViaggiaTreno::richiestaHTTPArenaways(DownloadViaggiaTrenoItem *item)
+{
+    QUrl url(QStringLiteral("https://arenaways.it/en/train/%1").arg(segmentoPercorso(item->dato("Numero"))));
+    QNetworkRequest request(url);
+    request.setTransferTimeout(15000);
+    request.setOriginatingObject(item);
+    QNetworkReply *reply = m_nam->get(request);
+    connect(reply, &QNetworkReply::finished, this, &DownloadViaggiaTreno::downloadArenawaysEffettuato);
+}
+
+//slot
+//chiamato quando la richiesta ad Arenaways è terminata
+void DownloadViaggiaTreno::downloadArenawaysEffettuato()
+{
+    QNetworkReply *reply = qobject_cast<QNetworkReply*>(sender());
+    if (!reply)
+        return;
+    reply->deleteLater();
+    DownloadViaggiaTrenoItem *item = qobject_cast<DownloadViaggiaTrenoItem*>(reply->request().originatingObject());
+    if (!item)
+        return;
+    SchedaQViaggiaTreno *scheda = m_qvt->scheda(item->idScheda());
+    if (scheda)
+    {
+        const QString numero = item->dato("Numero");
+        const QString erroreVT = item->dato("ErroreVT");
+        const QByteArray risposta = reply->readAll();
+        ParserArenaways parser;
+        QString errore;
+        if (reply->error() != QNetworkReply::NoError)
+            errore = reply->errorString();
+        else if (!parser.analizzaTreno(risposta, numero, errore) && errore.isEmpty())
+            errore = QStringLiteral("risposta non valida");
+
+        if (!errore.isEmpty())
+        {
+            scheda->downloadArenawaysFinito(numero, {}, erroreVT.isEmpty() ? QStringLiteral("Arenaways: %1").arg(errore)
+                                                                           : QStringLiteral("ViaggiaTreno: %1").arg(erroreVT));
+        }
+        else if (!parser.trenoNonPrevisto())
+        {
+            scheda->downloadArenawaysFinito(numero, risposta);
+        }
         else if (!erroreVT.isEmpty())
         {
-            //ViaggiaTreno non ha risposto e Italo non ha il treno: l'errore di rete è l'informazione utile
+            //ViaggiaTreno non ha risposto e nemmeno Arenaways ha il treno: l'errore di rete è l'informazione utile
             scheda->downloadFallito(QStringLiteral("ViaggiaTreno: %1").arg(erroreVT));
         }
         else
         {
-            //entrambi i servizi hanno risposto che non hanno dati sulla corsa
+            //nessuno dei tre servizi ha dati sulla corsa
             scheda->downloadTrenoNonPrevisto(numero);
         }
     }

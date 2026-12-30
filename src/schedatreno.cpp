@@ -21,6 +21,7 @@
 #include "qviaggiatreno.h"
 #include "download_viaggiatreno.h"
 #include "parser_italo.h"
+#include "parser_arenaways.h"
 #include "parser_json_viaggiatreno.h"
 
 
@@ -193,6 +194,48 @@ void SchedaTreno::downloadItaloFinito(const QString& numero, const QByteArray& r
     emit messaggioStatus(QString::fromUtf8("Aggiornati dati treno %1 da Italo").arg(titolo(true)));
     const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
     m_widget->impostaAggiornamento(ultimoAggRoma.toString("dd/MM/yyyy hh:mm") + QString::fromUtf8(" (fonte: Italo)"));
+}
+
+//treno non previsto da ViaggiaTreno e Italo: la risposta arriva dal sito Arenaways
+void SchedaTreno::downloadArenawaysFinito(const QString& numero, const QByteArray& risposta, const QString& erroreRete)
+{
+    if (numero != this->numero())
+        return;
+    if (!erroreRete.isEmpty())
+    {
+        downloadFallito(erroreRete);
+        return;
+    }
+
+    setCurrentIndex(m_idTabelle);
+    m_widget->inizializza();
+    m_orarioTreno.inizializza();
+    ParserArenaways parser;
+    QString errore;
+    if (!parser.analizzaTreno(risposta, numero, errore))
+    {
+        cambiaStato(statoErrore);
+        m_widget->impostaAggiornamento(QString::fromUtf8("Aggiornamento scheda non riuscito: %1").arg(errore), true);
+        return;
+    }
+
+    if (parser.trenoNonPrevisto())
+    {
+        m_widget->impostaStato(TrenoVT::TrenoNonPrevisto);
+        m_ultimoAgg = QDateTime::currentDateTime();
+        const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+        m_widget->impostaAggiornamento(QLocale().toString(ultimoAggRoma, QLocale::ShortFormat));
+        cambiaStato(statoMonitoraggioAttivo);
+        return;
+    }
+
+    parser.aggiornaTreno(m_orarioTreno);
+    m_widget->aggiornaTreno(m_orarioTreno);
+    m_ultimoAgg = QDateTime::currentDateTime();
+    cambiaStato(statoMonitoraggioAttivo);
+    emit messaggioStatus(QString::fromUtf8("Aggiornati dati treno %1 da Arenaways").arg(titolo(true)));
+    const QDateTime ultimoAggRoma = m_ultimoAgg.toTimeZone(fusoRoma());
+    m_widget->impostaAggiornamento(ultimoAggRoma.toString("dd/MM/yyyy hh:mm") + QString::fromUtf8(" (fonte: Arenaways)"));
 }
 
 
