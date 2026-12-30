@@ -1,5 +1,7 @@
 #include <QtTest>
 
+#include <QFile>
+
 #include "mappa_core.h"
 
 namespace
@@ -51,6 +53,27 @@ private slots:
         QVERIFY(Mappa::posizioneStazione(catalogo, QStringLiteral("Delta")).has_value());
         QVERIFY(!Mappa::posizioneStazioneUnica(catalogo, QStringLiteral("Delta")).has_value());
         QVERIFY(Mappa::posizioneStazioneUnica(catalogo, QStringLiteral("Gamma")).has_value());
+    }
+
+    void stazioniCuneoBreilSonoVicinoAiBinari()
+    {
+        QFile file(QFINDTESTDATA("../src/dati/stations.csv"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        const auto catalogo = Mappa::leggiCatalogo(QString::fromUtf8(file.readAll()));
+        const QList<QPair<QString, Mappa::PuntoGeografico>> stazioni{
+            {QStringLiteral("VIEVOLA"), {44.1125214, 7.5628813}},
+            {QStringLiteral("TENDE"), {44.0900006, 7.5940819}},
+            {QStringLiteral("LA BRIGUE"), {44.0625669, 7.6056235}},
+            {QStringLiteral("ST.DALMAS DE TENDE"), {44.0558738, 7.5840056}},
+            {QStringLiteral("FONTAN SAORGE"), {43.9967050, 7.5516056}},
+            {QStringLiteral("BREIL SUR ROYA"), {43.9440529, 7.5163192}},
+        };
+        for (const auto& stazione : stazioni)
+        {
+            const auto posizione = Mappa::posizioneStazione(catalogo, stazione.first);
+            QVERIFY(posizione.has_value());
+            QVERIFY(Mappa::distanzaKm(*posizione, stazione.second) < 0.1);
+        }
     }
 
     void clusterSiSeparanoAlloZoomAlto()
