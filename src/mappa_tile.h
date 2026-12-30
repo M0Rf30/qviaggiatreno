@@ -15,6 +15,7 @@
 #include <QImage>
 #include <QPoint>
 #include <QSet>
+#include <QTimer>
 #include <QWidget>
 
 #include "mappa_core.h"
@@ -47,6 +48,7 @@ protected:
     void mousePressEvent(QMouseEvent* evento) override;
     void mouseMoveEvent(QMouseEvent* evento) override;
     void mouseReleaseEvent(QMouseEvent* evento) override;
+    void mouseDoubleClickEvent(QMouseEvent* evento) override;
     void wheelEvent(QWheelEvent* evento) override;
 
     //disegno aggiuntivo sopra la mappa, in coordinate del widget
@@ -58,6 +60,7 @@ protected:
     QNetworkAccessManager* gestoreRete() const {return m_rete;}
 
 private:
+    void eseguiClicInAttesa();
     void zoomAttorno(const QPoint& punto, int nuovoZoom);
     void richiediTessera(int x, int y, int z);
 
@@ -66,10 +69,13 @@ private:
     QSet<QString> m_inAttesa;
     Mappa::PuntoGeografico m_centro;
     int m_zoom = 6;
+    int m_accumuloRotella = 0;
+    QTimer m_timerClic;
     bool m_trascinando = false;
     bool m_spostato = false;
     QPoint m_ultimoPunto;
     QPoint m_puntoPremuto;
+    QPoint m_puntoClic;
 };
 
 #endif // MAPPA_TILE_H

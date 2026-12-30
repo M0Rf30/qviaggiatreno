@@ -6,3 +6,7 @@ foreach(test_name tst_parserjsonviaggiatreno tst_italo tst_arenaways tst_mappa)
     set_tests_properties(${test_name} PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endforeach()
+
+target_sources(tst_mappa PRIVATE ../src/mappa_tile.cpp ../src/mappa_tile.h)
+target_compile_definitions(tst_mappa PRIVATE QVT_VERSION="${PROJECT_VERSION}")
+target_link_libraries(tst_mappa PRIVATE Qt6::Network)

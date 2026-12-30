@@ -41,6 +41,8 @@ I treni della linea Cuneo–Savigliano (gestiti da Arenaways) non sempre sono pr
 
 ## Mappe
 
+Su entrambe le mappe, un doppio clic ingrandisce intorno al puntatore; la rotellina cambia livello ogni due scatti.
+
 La mappa delle stazioni (menu QViaggiaTreno → "Mappa delle stazioni...") mostra le stazioni del catalogo su tessere OpenStreetMap, raggruppate in cluster secondo lo zoom. Un clic su una stazione apre la sua scheda; un clic su un cluster ingrandisce la mappa, oppure, a zoom elevato, mostra l'elenco delle stazioni raggruppate.
 
 La mappa del percorso del treno mostra le fermate del treno, localizzate con il catalogo delle stazioni incluso nell'applicazione. Le tratte già percorse e quelle future sono colorate in modo diverso, e un marcatore indica l'ultimo rilevamento. Il tracciato ferroviario è richiesto al servizio OpenRailRouting; se il profilo predefinito non trova un collegamento o aggancia binari troppo lontani dalle fermate, viene riprovato con il profilo any-track. Se neanche questo trova un percorso utilizzabile, o il servizio non risponde, le tratte sono disegnate come linee rette.

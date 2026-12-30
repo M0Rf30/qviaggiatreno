@@ -1,5 +1,6 @@
 2026.12
 
+  * Support double-click zoom and slower mouse-wheel zoom on maps
   * Retry railway routing when a profile snaps a station to a distant track
   * Correct the position of Bazzano (FER) station
   * Updated confidently matched station coordinates using OpenStreetMap railway data

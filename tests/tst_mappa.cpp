@@ -1,8 +1,12 @@
 #include <QtTest>
 
+#include <QApplication>
 #include <QFile>
+#include <QMouseEvent>
+#include <QWheelEvent>
 
 #include "mappa_core.h"
+#include "mappa_tile.h"
 
 namespace
 {
@@ -18,6 +22,31 @@ const char* const catalogoCsv =
 QByteArray json(const char* testo)
 {
     return testo;
+}
+
+class MappaDiProva : public MappaTile
+{
+public:
+    int clic = 0;
+    QPoint ultimoClic;
+    QPointF posizione(const Mappa::PuntoGeografico& punto) const {return proiezione(punto);}
+
+protected:
+    void puntoCliccato(const QPoint& punto) override {++clic; ultimoClic = punto;}
+};
+
+void inviaMouse(MappaTile& mappa, QEvent::Type tipo, const QPoint& punto)
+{
+    const Qt::MouseButtons pulsanti = tipo == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton;
+    QMouseEvent evento(tipo, QPointF(punto), QPointF(punto), Qt::LeftButton, pulsanti, Qt::NoModifier);
+    QApplication::sendEvent(&mappa, &evento);
+}
+
+void inviaRotella(MappaTile& mappa, const QPoint& punto, int delta)
+{
+    QWheelEvent evento(QPointF(punto), QPointF(punto), QPoint(), QPoint(0, delta),
+                       Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
+    QApplication::sendEvent(&mappa, &evento);
 }
 }
 
@@ -151,6 +180,66 @@ private slots:
         QVERIFY(Mappa::estremiVicini({{entro, 0.0}, {entro, 0.1}}, origine, destinazione));
         QVERIFY(!Mappa::estremiVicini({{oltre, 0.0}, destinazione}, origine, destinazione));
         QVERIFY(!Mappa::estremiVicini({origine, {oltre, 0.1}}, origine, destinazione));
+    }
+
+    void rotellaAccumulaGliScattiEConservaIlPunto()
+    {
+        MappaDiProva mappa;
+        mappa.resize(800, 600);
+        const QPoint punto(520, 200);
+        const QPointF offset = QPointF(punto) - QPointF(mappa.width() / 2.0, mappa.height() / 2.0);
+        const auto sotto = Mappa::proiezioneInversa(Mappa::proiezioneMercatore(mappa.centro(), mappa.zoom()) + offset,
+                                                     mappa.zoom());
+        inviaRotella(mappa, punto, 60);
+        inviaRotella(mappa, punto, 60);
+        QCOMPARE(mappa.zoom(), 6);
+        inviaRotella(mappa, punto, -120);
+        inviaRotella(mappa, punto, 120);
+        QCOMPARE(mappa.zoom(), 6);
+        inviaRotella(mappa, punto, 120);
+        QCOMPARE(mappa.zoom(), 7);
+        QVERIFY(QLineF(mappa.posizione(sotto), QPointF(punto)).length() < 0.01);
+        inviaRotella(mappa, punto, -120);
+        QCOMPARE(mappa.zoom(), 7);
+        inviaRotella(mappa, punto, -120);
+        QCOMPARE(mappa.zoom(), 6);
+        mappa.impostaVista(mappa.centro(), MappaTile::zoomMassimo);
+        inviaRotella(mappa, punto, 120);
+        QCOMPARE(mappa.zoom(), MappaTile::zoomMassimo);
+        inviaRotella(mappa, punto, -240);
+        QCOMPARE(mappa.zoom(), MappaTile::zoomMassimo - 1);
+    }
+
+    void doppioClicIngrandisceSenzaAttivareLaStazione()
+    {
+        MappaDiProva mappa;
+        mappa.resize(800, 600);
+        const QPoint punto(520, 200);
+        const QPointF offset = QPointF(punto) - QPointF(mappa.width() / 2.0, mappa.height() / 2.0);
+        const auto sotto = Mappa::proiezioneInversa(Mappa::proiezioneMercatore(mappa.centro(), mappa.zoom()) + offset,
+                                                     mappa.zoom());
+        inviaMouse(mappa, QEvent::MouseButtonPress, punto);
+        inviaMouse(mappa, QEvent::MouseButtonRelease, punto);
+        inviaMouse(mappa, QEvent::MouseButtonDblClick, punto);
+        inviaMouse(mappa, QEvent::MouseButtonRelease, punto);
+        QCOMPARE(mappa.zoom(), 7);
+        QVERIFY(QLineF(mappa.posizione(sotto), QPointF(punto)).length() < 0.01);
+        QTest::qWait(QApplication::doubleClickInterval() + 50);
+        QCOMPARE(mappa.clic, 0);
+
+        inviaMouse(mappa, QEvent::MouseButtonPress, punto);
+        inviaMouse(mappa, QEvent::MouseButtonRelease, punto);
+        QTRY_COMPARE_WITH_TIMEOUT(mappa.clic, 1, QApplication::doubleClickInterval() + 250);
+        QCOMPARE(mappa.ultimoClic, punto);
+
+        inviaMouse(mappa, QEvent::MouseButtonPress, punto);
+        inviaMouse(mappa, QEvent::MouseButtonRelease, punto);
+        inviaRotella(mappa, punto, 120);
+        QCOMPARE(mappa.clic, 2);
+
+        mappa.impostaVista(mappa.centro(), MappaTile::zoomMassimo);
+        inviaMouse(mappa, QEvent::MouseButtonDblClick, punto);
+        QCOMPARE(mappa.zoom(), MappaTile::zoomMassimo);
     }
 };
 
