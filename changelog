@@ -1,5 +1,7 @@
 2026.12
 
+  * Retry railway routing when a profile snaps a station to a distant track
+  * Correct the position of Bazzano (FER) station
   * Updated confidently matched station coordinates using OpenStreetMap railway data
   * Retry railway routing with the any-track profile when the default cannot find
     a connection, and correct Manta station's coordinates

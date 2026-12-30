@@ -158,6 +158,8 @@ void MappaTreno::avviaRichieste()
             QVector<Mappa::PuntoGeografico> percorso;
             if (risposta->error() == QNetworkReply::NoError)
                 percorso = Mappa::percorsoFerroviario(risposta->readAll());
+            if (!Mappa::estremiVicini(percorso, richiestaCompletata.da, richiestaCompletata.a))
+                percorso.clear();
             const int statoHttp = risposta->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (Mappa::riprovaConQualsiasiBinario(richiestaCompletata.profiloAlternativo, statoHttp,
                                                    risposta->error() == QNetworkReply::NoError, percorso.isEmpty()))

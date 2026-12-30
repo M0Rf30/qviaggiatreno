@@ -131,6 +131,27 @@ private slots:
         QVERIFY(!Mappa::riprovaConQualsiasiBinario(true, 400, false, true));
         QVERIFY(!Mappa::riprovaConQualsiasiBinario(true, 200, true, true));
     }
+
+    void scartaPercorsiAgganciatiABinariLontani()
+    {
+        const Mappa::PuntoGeografico da{42.0804016, 13.8721323};
+        const Mappa::PuntoGeografico a{42.0609847, 13.9073245};
+        const QVector<Mappa::PuntoGeografico> sbagliato{{42.086382, 13.889496}, a};
+        const QVector<Mappa::PuntoGeografico> corretto{{42.080389, 13.872141}, a};
+        QVERIFY(!Mappa::estremiVicini(sbagliato, da, a));
+        QVERIFY(!Mappa::estremiVicini({da, {42.086382, 13.889496}}, da, a));
+        QVERIFY(Mappa::estremiVicini(corretto, da, a));
+        QVERIFY(Mappa::estremiVicini({a, corretto.first()}, a, da));
+
+        const Mappa::PuntoGeografico origine{0.0, 0.0};
+        const Mappa::PuntoGeografico destinazione{0.0, 0.1};
+        const double limite = 0.5 / 6371.0 * 180.0 / 3.14159265358979323846;
+        const double entro = limite - 0.00000001;
+        const double oltre = limite + 0.00000001;
+        QVERIFY(Mappa::estremiVicini({{entro, 0.0}, {entro, 0.1}}, origine, destinazione));
+        QVERIFY(!Mappa::estremiVicini({{oltre, 0.0}, destinazione}, origine, destinazione));
+        QVERIFY(!Mappa::estremiVicini({origine, {oltre, 0.1}}, origine, destinazione));
+    }
 };
 
 QTEST_MAIN(TestMappa)

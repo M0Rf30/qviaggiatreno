@@ -33,6 +33,7 @@ const double latitudineMassima = 85.0511287798;
 const double raggioTerra = 6371.0;
 const double fattoreTracciato = 2.0;
 const double margineTracciatoKm = 1.0;
+const double distanzaMassimaAggancioKm = 0.5;
 const double distanzaFusione = 0.8;
 
 PuntoGeografico punto(const QJsonValue& coppia)
@@ -222,6 +223,12 @@ QVector<PuntoGeografico> percorsoFerroviario(const QByteArray& risposta)
     if (punti.size() < 2)
         return {};
     return punti;
+}
+
+bool estremiVicini(const QVector<PuntoGeografico>& percorso, const PuntoGeografico& da, const PuntoGeografico& a)
+{
+    return percorso.size() >= 2 && distanzaKm(da, percorso.first()) <= distanzaMassimaAggancioKm
+           && distanzaKm(a, percorso.last()) <= distanzaMassimaAggancioKm;
 }
 
 bool percorsoPlausibile(const QVector<PuntoGeografico>& percorso, const PuntoGeografico& da, const PuntoGeografico& a)
