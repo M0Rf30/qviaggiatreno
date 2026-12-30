@@ -31,6 +31,7 @@ class SchedaTreno;
 class SchedaListaTreni;
 class SchedaQViaggiaTreno;
 class DownloadViaggiaTreno;
+class MappaStazioni;
 class QLedIndicator;
 class QAction;
 class QDialog;
@@ -76,6 +77,7 @@ public Q_SLOTS:
     void about();
     void visualizzaLicenza();
     void nuovaStazione();
+    void apriMappaStazioni();
     SchedaStazione* nuovaStazione(const QString& stazione, bool nomeEsatto = false, int intervallo = 0, bool nonAvviare = false,
                                 const QString& codice = QString());
     SchedaListaTreni* nuovaListaTreni();
@@ -142,6 +144,8 @@ private:
     QAction *m_spinIntervalloAct;
     QAction *m_cambiaNomeStazioneAct, *m_apriAct, *m_salvaAct, *m_salvaConNomeAct;
     QAction *m_stampaSchedaAct, *m_esportaSchedaAct;
+    QAction *m_mappaStazioniAct;
+    MappaStazioni *m_mappaStazioni = nullptr;
     QTabWidget *m_schede;
     QSpinBox *m_spinIntervallo;
     QDialog *m_licenseDialog;

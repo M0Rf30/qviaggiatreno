@@ -1,0 +1,104 @@
+#include <QtTest>
+
+#include "mappa_core.h"
+
+namespace
+{
+const char* const catalogoCsv =
+    "S00001,Città Alfà,45.0,9.0\n"
+    "S00002,Beta,,\n"
+    "riga non valida\n"
+    "S00003,Gamma,41.5,12.5\n"
+    "S00004,Città Alfà,45.0,9.0\n"
+    "S00005,Delta,46.0,10.0\n"
+    "S00006,Delta,46.5,10.5\n";
+
+QByteArray json(const char* testo)
+{
+    return testo;
+}
+}
+
+class TestMappa : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    void catalogoSaltaRigheSenzaCoordinate()
+    {
+        const QList<Mappa::StazioneLocalizzata> catalogo = Mappa::leggiCatalogo(QString::fromUtf8(catalogoCsv));
+        QCOMPARE(catalogo.size(), 5);
+        QCOMPARE(catalogo.first().codice, QStringLiteral("S00001"));
+        QCOMPARE(catalogo.first().nome, QStringLiteral("Città Alfà"));
+        QCOMPARE(catalogo.first().posizione.lat, 45.0);
+        QCOMPARE(catalogo.first().posizione.lon, 9.0);
+    }
+
+    void ricercaNomeIgnoraAccentiEMaiuscole()
+    {
+        const QList<Mappa::StazioneLocalizzata> catalogo = Mappa::leggiCatalogo(QString::fromUtf8(catalogoCsv));
+        QCOMPARE(Mappa::confrontoNomi(QStringLiteral("CITTA'  ALFA")), Mappa::confrontoNomi(QStringLiteral("Città Alfà")));
+
+        const auto trovata = Mappa::posizioneStazione(catalogo, QStringLiteral("citta alfa"));
+        QVERIFY(trovata.has_value());
+        QCOMPARE(trovata->lat, 45.0);
+        QVERIFY(!Mappa::posizioneStazione(catalogo, QStringLiteral("Inesistente")).has_value());
+    }
+
+    void nomeConPiuPosizioniNonEUnico()
+    {
+        const QList<Mappa::StazioneLocalizzata> catalogo = Mappa::leggiCatalogo(QString::fromUtf8(catalogoCsv));
+        QVERIFY(Mappa::posizioneStazione(catalogo, QStringLiteral("Delta")).has_value());
+        QVERIFY(!Mappa::posizioneStazioneUnica(catalogo, QStringLiteral("Delta")).has_value());
+        QVERIFY(Mappa::posizioneStazioneUnica(catalogo, QStringLiteral("Gamma")).has_value());
+    }
+
+    void clusterSiSeparanoAlloZoomAlto()
+    {
+        const QPointF a = Mappa::proiezioneMercatore({45.000, 9.000}, 16);
+        const QPointF b = Mappa::proiezioneMercatore({45.010, 9.010}, 16);
+        const QPointF lontano = Mappa::proiezioneMercatore({41.5, 12.5}, 16);
+        const QList<Mappa::Gruppo> gruppi = Mappa::raggruppa({a, b, lontano});
+        QCOMPARE(gruppi.size(), 3);
+    }
+
+    void clusterSiUnisconoAlloZoomBasso()
+    {
+        const QPointF a = Mappa::proiezioneMercatore({45.000, 9.000}, 6);
+        const QPointF b = Mappa::proiezioneMercatore({45.010, 9.010}, 6);
+        const QPointF lontano = Mappa::proiezioneMercatore({41.5, 12.5}, 6);
+        const QList<Mappa::Gruppo> gruppi = Mappa::raggruppa({a, b, lontano});
+        QCOMPARE(gruppi.size(), 2);
+        int indiciTotali = 0;
+        for (const Mappa::Gruppo& gruppo : gruppi)
+            indiciTotali += gruppo.indici.size();
+        QCOMPARE(indiciTotali, 3);
+    }
+
+    void percorsoFerroviarioUsaLonLat()
+    {
+        const QVector<Mappa::PuntoGeografico> percorso = Mappa::percorsoFerroviario(json(
+            R"({"paths":[{"points":{"type":"LineString","coordinates":[[9.0,45.0],[9.1,45.1]]}}]})"));
+        QCOMPARE(percorso.size(), 2);
+        QCOMPARE(percorso.at(1).lat, 45.1);
+        QCOMPARE(percorso.at(1).lon, 9.1);
+    }
+
+    void percorsoAssenteRicadeSullaLineaRetta()
+    {
+        const Mappa::PuntoGeografico da{45.0, 9.0};
+        const Mappa::PuntoGeografico a{45.0, 10.0};
+        QVERIFY(Mappa::percorsoFerroviario(json(R"({"message":"no connection"})")).isEmpty());
+        QVERIFY(Mappa::percorsoFerroviario(json(R"({"paths":[]})")).isEmpty());
+        QVERIFY(!Mappa::percorsoPlausibile({}, da, a));
+
+        const QVector<Mappa::PuntoGeografico> diretto{da, a};
+        QVERIFY(Mappa::percorsoPlausibile(diretto, da, a));
+
+        const QVector<Mappa::PuntoGeografico> deviato{da, {47.0, 9.0}, {47.0, 10.0}, a};
+        QVERIFY(!Mappa::percorsoPlausibile(deviato, da, a));
+    }
+};
+
+QTEST_MAIN(TestMappa)
+#include "tst_mappa.moc"

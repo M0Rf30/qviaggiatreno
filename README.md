@@ -35,6 +35,18 @@ Quando ViaggiaTreno non conosce un treno (ad esempio un Frecciarossa/Italo non p
 
 Anche i tabelloni delle stazioni (arrivi e partenze) integrano i dati di Italo in viaggio con quelli di ViaggiaTreno, con la stessa avvertenza. Se uno dei due servizi non risponde, la scheda mostra i dati dell'altro e segnala la parte mancante.
 
+## Treni Arenaways
+
+I treni della linea Cuneo–Savigliano (gestiti da Arenaways) non sempre sono presenti in ViaggiaTreno. Quando un treno non è noto a ViaggiaTreno, la scheda del treno e la lista dei treni lo cercano anche sul sito di Arenaways (`arenaways.it`). I tabelloni delle stazioni di Cuneo, Busca, Costigliole Saluzzo, Verzuolo, Manta, Saluzzo e Savigliano aggiungono i treni Arenaways della linea, sostituendo quelli già presenti per stessa corsa. Come per Italo, il servizio non è documentato: se non risponde, la scheda segnala la parte mancante.
+
+## Mappe
+
+La mappa delle stazioni (menu QViaggiaTreno → "Mappa delle stazioni...") mostra le stazioni del catalogo su tessere OpenStreetMap, raggruppate in cluster secondo lo zoom. Un clic su una stazione apre la sua scheda; un clic su un cluster ingrandisce la mappa, oppure, a zoom elevato, mostra l'elenco delle stazioni raggruppate.
+
+La mappa del percorso del treno mostra le fermate del treno, localizzate con il catalogo delle stazioni incluso nell'applicazione. Le tratte già percorse e quelle future sono colorate in modo diverso, e un marcatore indica l'ultimo rilevamento. Il tracciato ferroviario è richiesto al servizio OpenRailRouting; se il servizio non risponde o non trova un collegamento, le tratte sono disegnate come linee rette.
+
+Le tessere della mappa vengono scaricate da internet e richiedono quindi una connessione attiva. Il tracciato ferroviario usa OpenRailRouting e, in caso di errore, ricorre alle linee rette.
+
 ## Ringraziamenti
 
 Voglio ringraziare tutte le persone che hanno provato le varie versioni beta che ho messo a disposizione, segnalandomi bug o 

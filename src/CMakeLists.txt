@@ -7,6 +7,7 @@ qt_add_library(qviaggiatreno_core STATIC
     modello_stazione.cpp modello_stazione.h
     parser_stazione_italo.cpp parser_stazione_italo.h
     parser_json_viaggiatreno.cpp parser_json_viaggiatreno.h
+    mappa_core.cpp mappa_core.h
 )
 target_include_directories(qviaggiatreno_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(qviaggiatreno_core PUBLIC
@@ -23,6 +24,9 @@ qt_add_executable(qviaggiatreno WIN32 MACOSX_BUNDLE
     dialogo_nomestazione.cpp dialogo_nomestazione.h dlgnomestazione.ui
     download_viaggiatreno.cpp download_viaggiatreno.h
     items.cpp items.h
+    mappa_stazioni.cpp mappa_stazioni.h
+    mappa_tile.cpp mappa_tile.h
+    mappa_treno.cpp mappa_treno.h
     qledindicator.cpp qledindicator.h
     qviaggiatreno.cpp qviaggiatreno.h
     qviaggiatrenoslots.cpp

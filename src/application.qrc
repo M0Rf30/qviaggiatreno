@@ -2,5 +2,6 @@
     <qresource prefix="/">
         <file>traduzioni/qt_it.qm</file>
         <file>doc/GPL-2.txt</file>
+        <file>dati/stations.csv</file>
     </qresource>
 </RCC>

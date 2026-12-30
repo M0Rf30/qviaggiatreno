@@ -37,6 +37,7 @@
 #include "download_viaggiatreno.h"
 #include "qledindicator.h"
 #include "debug_rete.h"
+#include "mappa_stazioni.h"
 
 QViaggiaTreno::QViaggiaTreno()
 {
@@ -68,6 +69,23 @@ QViaggiaTreno::QViaggiaTreno()
 
 
 
+void QViaggiaTreno::apriMappaStazioni()
+{
+    if (!m_mappaStazioni)
+    {
+        m_mappaStazioni = new MappaStazioni();
+        m_mappaStazioni->setAttribute(Qt::WA_DeleteOnClose);
+        connect(m_mappaStazioni, &QObject::destroyed, this, [this]() {m_mappaStazioni = nullptr;});
+        connect(m_mappaStazioni, &MappaStazioni::apriStazione, this, [this](const QString& nome, const QString& codice) {
+            nuovaStazione(nome, true, 0, false, codice);
+        });
+        m_mappaStazioni->resize(900, 650);
+        m_mappaStazioni->show();
+    }
+    m_mappaStazioni->raise();
+    m_mappaStazioni->activateWindow();
+}
+
 void QViaggiaTreno::creaAzioni()
 {
     m_exitAct = new QAction(QString::fromUtf8("E&sci"), this);
@@ -91,6 +109,10 @@ void QViaggiaTreno::creaAzioni()
     m_nuovaStazioneAct->setStatusTip(QString::fromUtf8("Controlla una stazione con ViaggiaTreno"));
     m_nuovaStazioneAct->setIcon(QIcon::fromTheme("go-home"));
     connect(m_nuovaStazioneAct, &QAction::triggered, this, qOverload<>(&QViaggiaTreno::nuovaStazione));
+
+    m_mappaStazioniAct = new QAction(QString::fromUtf8("Mappa delle stazioni..."), this);
+    m_mappaStazioniAct->setStatusTip(QString::fromUtf8("Mostra su OpenStreetMap le stazioni del catalogo"));
+    connect(m_mappaStazioniAct, &QAction::triggered, this, &QViaggiaTreno::apriMappaStazioni);
 
     m_nuovoTrenoAct = new QAction(QString::fromUtf8("Treno..."), this);
     m_nuovoTrenoAct->setStatusTip(QString::fromUtf8("Controlla un treno con ViaggiaTreno"));
@@ -201,6 +223,7 @@ void QViaggiaTreno::creaMenu()
 {
     m_viaggiatrenoMenu = menuBar()->addMenu("&QViaggiaTreno");
     m_viaggiatrenoMenu->addAction(m_nuovaStazioneAct);
+    m_viaggiatrenoMenu->addAction(m_mappaStazioniAct);
     m_viaggiatrenoMenu->addAction(m_nuovoTrenoAct);
     m_viaggiatrenoMenu->addAction(m_nuovaListaTreniAct);
     m_viaggiatrenoMenu->addSeparator();

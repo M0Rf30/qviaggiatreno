@@ -168,6 +168,11 @@ WidgetDatiTreno::WidgetDatiTreno(SchedaTreno *parent) : QWidget(parent)
         m_provvedimenti->setFrameStyle(QFrame::Panel|QFrame::Raised);
         layout->addWidget(m_provvedimenti);
 
+        //pulsante che apre la mappa del percorso del treno in una finestra separata
+        QPushButton *btnMappa = new QPushButton(QString::fromUtf8("Mappa del percorso"), this);
+        connect(btnMappa, &QPushButton::clicked, this, &WidgetDatiTreno::apriMappaTreno);
+        layout->addWidget(btnMappa, 0, Qt::AlignLeft);
+
         //crea un nuovo tab widget che conterrà tutti i dettagli sulla marcia del treno
         m_dettagli = new QTabWidget(this);
         m_dettagli->setMovable(true);
@@ -277,6 +282,8 @@ void WidgetDatiTreno::aggiornaTreno(const TrenoVT::DatiTreno& treno)
         }
 
         m_tabella->ridimensionaColonne();
+
+        emit trenoAggiornato(treno);
 }
 
 //imposta l'etichetta con lo stato del treno

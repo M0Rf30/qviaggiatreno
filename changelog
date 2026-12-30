@@ -15,6 +15,8 @@
     which is also merged into the station boards
   * Arenaways trains: trains unknown to ViaggiaTreno are looked up on the Arenaways
     site, which also feeds the Cuneo–Savigliano line station boards
+  * Station map (menu item "Mappa delle stazioni...") with clustered stations on
+    OpenStreetMap tiles, and a route map for each train
   * Fixed duplicate train tabs: the same run opened from a station board, from the
     list of runs or from a restored session now reuses the existing tab
   * Session restore: station filters are restored also for stations restored by code,

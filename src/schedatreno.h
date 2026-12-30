@@ -29,6 +29,7 @@
 
 class QViaggiaTreno;
 class WidgetDatiTreno;
+class MappaTreno;
 
 
 class SchedaTreno : public SchedaQViaggiaTreno
@@ -53,12 +54,18 @@ public slots:
     void downloadFallito(const QString& errore) override;
     void cambiaCodiceOrigine(const QString& nuovoCodice);
 
+private slots:
+    void apriMappaTreno();
+    void aggiornaMappaTreno(const TrenoVT::DatiTreno& treno);
+
 private:
     QString m_numero, m_codiceStazioneOrigine;
     int m_idTabelle, m_idNumeroAmbiguo;
     bool m_corsaConclusa = false;
     WidgetDatiTreno* m_widget;
     TrenoVT::DatiTreno m_orarioTreno;
+    //finestra della mappa del percorso, aperta dal pulsante della scheda
+    MappaTreno* m_mappa = nullptr;
 
 signals:
     void downloadTreno(quint32 idScheda, const QString& numero, const QString& codiceCorsa);
@@ -115,6 +122,8 @@ private slots:
 
 signals:
     void apriSchedaStazione(const QString&, bool);
+    void apriMappaTreno();
+    void trenoAggiornato(const TrenoVT::DatiTreno& treno);
 };
 
 class TabellaFermate : public QTableWidget

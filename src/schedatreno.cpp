@@ -23,6 +23,7 @@
 #include "parser_italo.h"
 #include "parser_arenaways.h"
 #include "parser_json_viaggiatreno.h"
+#include "mappa_treno.h"
 
 
 SchedaTreno::SchedaTreno(QViaggiaTreno *parent, const QString &numero, const unsigned int intervalloStandard) :
@@ -49,6 +50,33 @@ SchedaTreno::SchedaTreno(QViaggiaTreno *parent, const QString &numero, const uns
     });
     connect(this, &SchedaTreno::messaggioStatus, parent, &QViaggiaTreno::mostraMessaggioStatusBar);
     connect(this, &SchedaTreno::downloadTreno, qViaggiaTreno()->downloadViaggiaTreno(), &DownloadViaggiaTreno::downloadTreno);
+    connect(m_widget, &WidgetDatiTreno::apriMappaTreno, this, &SchedaTreno::apriMappaTreno);
+    connect(m_widget, &WidgetDatiTreno::trenoAggiornato, this, &SchedaTreno::aggiornaMappaTreno);
+}
+
+
+//apre la mappa del percorso del treno, o la porta in primo piano se è già aperta
+void SchedaTreno::apriMappaTreno()
+{
+    if (!m_mappa)
+    {
+        m_mappa = new MappaTreno(m_orarioTreno);
+        m_mappa->setAttribute(Qt::WA_DeleteOnClose);
+        connect(m_mappa, &QObject::destroyed, this, [this]() {m_mappa = nullptr;});
+        m_mappa->setWindowTitle(QString::fromUtf8("Mappa del treno %1").arg(m_numero));
+        m_mappa->resize(900, 650);
+        m_mappa->show();
+    }
+    m_mappa->raise();
+    m_mappa->activateWindow();
+}
+
+
+//aggiorna la mappa del percorso, se aperta, con i dati più recenti del treno
+void SchedaTreno::aggiornaMappaTreno(const TrenoVT::DatiTreno& treno)
+{
+    if (m_mappa)
+        m_mappa->aggiornaTreno(treno);
 }
 
 
